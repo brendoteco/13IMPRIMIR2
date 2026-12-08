@@ -4813,6 +4813,7 @@
             <div class="tabs">
                 <button class="tab active" onclick="showConfigTab('geral')">Geral</button>
                 <button class="tab" onclick="showConfigTab('cardapio')">Cardápio</button>
+                <button class="tab" onclick="showConfigTab('taxas')">Taxas de Entrega</button>
                 <button class="tab" onclick="showConfigTab('bebidas')">Bebidas</button>
                 <button class="tab" onclick="showConfigTab('bordas')">Bordas</button>
                 <button class="tab" onclick="showConfigTab('financeiro')">Financeiro</button>
@@ -4915,6 +4916,28 @@
                         <div id="selo10PublishStatus" style="font-size:12px;margin-top:8px;color:var(--text-muted);"></div>
                     </div>
                     <div id="cardapioList"></div>
+                </div>
+            </div>
+            
+            <!-- Tab Taxas de Entrega -->
+            <div class="tab-content" id="tab-taxas">
+                <div class="settings-section">
+                    <div class="settings-title">Taxas de Entrega por Quadra</div>
+                    <div style="font-size:12px;color:var(--text-muted);line-height:1.5;margin-bottom:12px;">
+                        A taxa que o cliente vê no site quando digita o endereço. Mude qualquer valor aqui, salve e depois toque em "Publicar no Selo10" para o site atualizar (cerca de 1 minuto).
+                    </div>
+                    <div id="taxasEntregaList"></div>
+                    <button class="btn-primary" onclick="adicionarTaxaEntrega()" style="margin-bottom:12px;">
+                        <i class="fas fa-plus"></i> Adicionar Área
+                    </button>
+                    <br>
+                    <button class="btn-primary" onclick="salvarTaxasEntrega()" style="background:#25D366;">
+                        <i class="fas fa-save"></i> Salvar Taxas
+                    </button>
+                    <button class="btn-primary" onclick="publicarCardapioSelo10()" style="background:#25D366;margin-top:8px;">
+                        <i class="fas fa-cloud-upload-alt"></i> Publicar no Selo10
+                    </button>
+                    <div id="taxasPublishStatus" style="font-size:12px;margin-top:8px;color:var(--text-muted);"></div>
                 </div>
             </div>
             
@@ -5739,6 +5762,7 @@
             // INTEGRAÇÃO SELO10: sincronizar o cardápio com o site e
             // processar pedido vindo do link ?pedido= (se houver).
             const promessaSyncSelo10 = sincronizarCardapioSelo10();
+            sincronizarConfigSelo10();
             processarPedidoNaUrl(promessaSyncSelo10);
             // INTEGRAÇÃO FIREBASE + TELA DE BLOQUEIO: o ouvinte de pedidos
             // só começa depois do desbloqueio. Se a aba já foi desbloqueada
@@ -5888,6 +5912,18 @@
             'https://raw.githubusercontent.com/brendoteco/Selo10/main/cardapio.json'
         ];
         const SELO10_CACHE_KEY = 'pp_cardapio_selo10_v1';
+        const SELO10_CONFIG_URLS = [
+            SELO10_BASE + '/config.json',
+            'https://raw.githubusercontent.com/brendoteco/Selo10/main/config.json'
+        ];
+        const SELO10_CONFIG_CACHE_KEY = 'pp_config_selo10_v1';
+
+        // ---- Taxas de entrega por quadra (config.json) ----
+        // Mesma tabela do site (config.json). O PDV carrega do site
+        // como o cardápio; se não houver internet nem cópia salva,
+        // vale a cópia embutida abaixo.
+        var TAXAS_ENTREGA_FALLBACK = {"taxasEntrega":[{"area":"Q 101","valor":4},{"area":"Q 102","valor":4},{"area":"Q 103","valor":4},{"area":"Q 105","valor":6},{"area":"Q 200","valor":6},{"area":"Q 202","valor":4},{"area":"Q 204","valor":4},{"area":"Q 205","valor":4},{"area":"Q 206","valor":4},{"area":"Q 300","valor":6},{"area":"Q 401","valor":4},{"area":"Q 402","valor":6},{"area":"Q 403","valor":4},{"area":"Q 404","valor":4},{"area":"Q 405","valor":4},{"area":"Q 600","valor":6},{"area":"Q 601","valor":6},{"area":"Q 602","valor":6},{"area":"Q 604","valor":6},{"area":"Q 605","valor":6},{"area":"Q 801","valor":7},{"area":"Q 802","valor":7},{"area":"Q 803","valor":7},{"area":"Q 804","valor":6},{"area":"Riacho Fundo II","valor":6},{"area":"Samambaia","valor":9},{"area":"Riacho Fundo","valor":15},{"area":"Taguatinga","valor":20},{"area":"Ceilândia","valor":22},{"area":"Núcleo Bandeirante","valor":22},{"area":"Gama","valor":22},{"area":"Santa Maria","valor":22}],"taxaPadrao":null};
+        var taxasEntregaPDV = (TAXAS_ENTREGA_FALLBACK.taxasEntrega || []).map(function(l){ return { area: l.area, valor: l.valor }; });
         const SELO10_GH = { owner: 'brendoteco', repo: 'Selo10', branch: 'main' };
 
         function imagemSelo10Url(caminho) {
@@ -5978,6 +6014,106 @@
             try { renderPizzas(); renderBebidas(); renderCardapioList(); renderBebidasConfig(); } catch (e) { console.error(e); }
             var hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
             atualizarBadgeSelo10(res.origem === 'selo10' ? 'ok' : 'cache', hora);
+            return true;
+        }
+
+        function normalizarTaxasEntregaPDV(dados) {
+            if (!dados || !Array.isArray(dados.taxasEntrega)) return null;
+            var linhas = dados.taxasEntrega.filter(function(l){
+                return l && typeof l.area === 'string' && l.area.trim() && typeof l.valor === 'number' && !isNaN(l.valor) && l.valor >= 0;
+            }).map(function(l){ return { area: l.area.trim(), valor: l.valor }; });
+            return linhas.length ? linhas : null;
+        }
+
+        async function buscarConfigSelo10() {
+            for (var i = 0; i < SELO10_CONFIG_URLS.length; i++) {
+                try {
+                    var r = await fetch(SELO10_CONFIG_URLS[i], { cache: 'no-store' });
+                    if (r.ok) {
+                        var dados = await r.json();
+                        var linhas = normalizarTaxasEntregaPDV(dados);
+                        if (linhas) return { dados: linhas, origem: 'selo10' };
+                    }
+                } catch (e) { /* tenta a próxima URL */ }
+            }
+            try {
+                var salvo = localStorage.getItem(SELO10_CONFIG_CACHE_KEY);
+                if (salvo) {
+                    var linhasCache = normalizarTaxasEntregaPDV(JSON.parse(salvo));
+                    if (linhasCache) return { dados: linhasCache, origem: 'cache' };
+                }
+            } catch (e) {}
+            return { dados: null, origem: 'offline' };
+        }
+
+        async function sincronizarConfigSelo10() {
+            var res = await buscarConfigSelo10();
+            if (!res.dados) return false;
+            taxasEntregaPDV = res.dados;
+            try { localStorage.setItem(SELO10_CONFIG_CACHE_KEY, JSON.stringify({ taxasEntrega: taxasEntregaPDV, taxaPadrao: null })); } catch (e) {}
+            try { renderPedidoTaxaGrid(); initTaxaGrid(); renderTaxasConfig(); } catch (e) { console.error(e); }
+            return true;
+        }
+
+        // ---- Editor de taxas (Configurações → Taxas de Entrega) ----
+        function renderTaxasConfig() {
+            var lista = document.getElementById('taxasEntregaList');
+            if (!lista) return;
+            lista.innerHTML = (taxasEntregaPDV || []).map(function(linha, i){
+                return '<div class="cardapio-item" style="margin-bottom:8px;">'
+                    + '<div style="display:flex;gap:8px;align-items:center;">'
+                    + '<input type="text" class="input-field taxa-area-input" data-i="' + i + '" value="' + escapeHtml(linha.area).replace(/"/g, '&quot;') + '" placeholder="Área (ex.: Q 205)" style="flex:1;min-width:0;">'
+                    + '<input type="number" class="input-field taxa-valor-input" data-i="' + i + '" value="' + linha.valor + '" step="0.01" min="0" inputmode="decimal" placeholder="R$" style="width:96px;">'
+                    + '<button class="btn-cardapio btn-cardapio-delete" onclick="removerTaxaEntrega(' + i + ')">Excluir</button>'
+                    + '</div></div>';
+            }).join('') || '<div style="font-size:13px;color:var(--text-muted);margin-bottom:10px;">Nenhuma taxa cadastrada. Toque em "Adicionar Área".</div>';
+        }
+
+        function adicionarTaxaEntrega() {
+            taxasEntregaPDV.push({ area: '', valor: 0 });
+            renderTaxasConfig();
+            var inputs = document.querySelectorAll('.taxa-area-input');
+            if (inputs.length) inputs[inputs.length - 1].focus();
+        }
+
+        function removerTaxaEntrega(i) {
+            var inputs = document.querySelectorAll('.taxa-area-input');
+            var area = inputs[i] ? (inputs[i].value || '').trim() : '';
+            if (!confirm('Excluir a taxa de "' + (area || 'esta área') + '"?')) return;
+            if (!salvarTaxasEntrega(true)) return;
+            taxasEntregaPDV = taxasEntregaPDV.filter(function(l){ return l.area.toLowerCase() !== area.toLowerCase(); });
+            try { localStorage.setItem(SELO10_CONFIG_CACHE_KEY, JSON.stringify({ taxasEntrega: taxasEntregaPDV, taxaPadrao: null })); } catch (e) {}
+            renderTaxasConfig();
+            try { renderPedidoTaxaGrid(); initTaxaGrid(); } catch (e) {}
+            showToast('Taxa excluída. Toque em "Publicar no Selo10" para o site atualizar.');
+        }
+
+        function salvarTaxasEntrega(silencioso) {
+            var areas = document.querySelectorAll('.taxa-area-input');
+            var valores = document.querySelectorAll('.taxa-valor-input');
+            var linhas = [];
+            var vistas = {};
+            for (var i = 0; i < areas.length; i++) {
+                var area = (areas[i].value || '').trim();
+                var valor = parseFloat((valores[i].value || '').replace(',', '.'));
+                if (!area) continue;
+                if (isNaN(valor) || valor < 0) { showToast('Valor inválido em "' + area + '". Use um número maior ou igual a zero.', 'error'); return false; }
+                var chave = area.toLowerCase();
+                if (vistas[chave]) continue;
+                vistas[chave] = true;
+                linhas.push({ area: area, valor: Math.round(valor * 100) / 100 });
+            }
+            linhas.sort(function(a, b){
+                var na = a.area.match(/^q\s*(\d+)/i), nb = b.area.match(/^q\s*(\d+)/i);
+                if (na && nb) return parseInt(na[1], 10) - parseInt(nb[1], 10);
+                if (na) return -1;
+                if (nb) return 1;
+                return a.area.localeCompare(b.area, 'pt-BR');
+            });
+            taxasEntregaPDV = linhas;
+            try { localStorage.setItem(SELO10_CONFIG_CACHE_KEY, JSON.stringify({ taxasEntrega: taxasEntregaPDV, taxaPadrao: null })); } catch (e) {}
+            try { renderPedidoTaxaGrid(); initTaxaGrid(); } catch (e) {}
+            if (!silencioso) { renderTaxasConfig(); showToast('Taxas salvas! Toque em "Publicar no Selo10" para o site atualizar.'); }
             return true;
         }
 
@@ -6147,8 +6283,15 @@
                 var b64 = btoa(unescape(encodeURIComponent(conteudo)));
                 var r = await ghPutArquivo('cardapio.json', b64, 'Atualizar cardapio pelo PDV', atual.ok ? atual.sha : null);
                 if (!r.ok) { msg(ghErroLegivel(r.status), true); return; }
-                msg('Publicado! O site atualiza em cerca de 1 minuto.');
-                showToast('Cardápio publicado no Selo10!');
+                // Publica também as taxas de entrega (config.json)
+                var configAtual = await ghGetArquivo('config.json');
+                if (!configAtual.ok && configAtual.status !== 404) { msg('Cardápio publicado, mas as taxas não foram: ' + ghErroLegivel(configAtual.status), true); return; }
+                var configConteudo = JSON.stringify({ taxasEntrega: (taxasEntregaPDV || []).map(function(l){ return { area: l.area, valor: l.valor }; }), taxaPadrao: null }, null, 2) + '\n';
+                var b64c = btoa(unescape(encodeURIComponent(configConteudo)));
+                var rc = await ghPutArquivo('config.json', b64c, 'Atualizar taxas de entrega pelo PDV', configAtual.ok ? configAtual.sha : null);
+                if (!rc.ok) { msg('Cardápio publicado, mas as taxas não foram: ' + ghErroLegivel(rc.status), true); return; }
+                msg('Publicado! Cardápio e taxas no ar em cerca de 1 minuto.');
+                showToast('Cardápio e taxas publicados no Selo10!');
             } catch (e) {
                 console.error(e);
                 msg('Erro de rede ao publicar. Confira a internet e tente de novo.', true);
@@ -7251,17 +7394,25 @@
 
         function renderPedidoTaxaGrid() {
             const grid = document.getElementById('pedidoTaxaGrid');
+            if (!grid) return;
             grid.innerHTML = '';
-            
-            for (let i = 0; i <= 25; i++) {
+            // Botões a partir da tabela de taxas (Configurações →
+            // Taxas de Entrega). Sem tabela carregada, volta aos
+            // valores R$ 0–25 de antes.
+            var linhasTaxa = (typeof taxasEntregaPDV !== 'undefined' && taxasEntregaPDV && taxasEntregaPDV.length) ? taxasEntregaPDV : null;
+            function addTaxaBtn(rotulo, valor) {
                 const btn = document.createElement('button');
                 btn.className = 'pedido-taxa-btn';
-                btn.textContent = i === 0 ? 'S/T' : `R$${i}`;
-                if (state.pedidoEmAndamento.taxa === i) {
-                    btn.classList.add('selected');
-                }
-                btn.onclick = () => selectPedidoTaxa(i);
+                btn.textContent = rotulo;
+                if (state.pedidoEmAndamento.taxa === valor) btn.classList.add('selected');
+                btn.onclick = () => selectPedidoTaxa(valor);
                 grid.appendChild(btn);
+            }
+            addTaxaBtn('S/T', 0);
+            if (linhasTaxa) {
+                linhasTaxa.forEach(function(l){ addTaxaBtn(l.area + ' ' + formatMoney(l.valor), l.valor); });
+            } else {
+                for (let i = 1; i <= 25; i++) addTaxaBtn('R$' + i, i);
             }
         }
 
@@ -7616,7 +7767,7 @@
                 itens: itensPDV,
                 total: (typeof payload.tot === 'number') ? payload.tot : itensPDV.reduce((s, i) => s + (i.preco || 0), 0),
                 payment: payload.pag || 'dinheiro',
-                taxa: 0,
+                taxa: (typeof payload.tx === 'number') ? payload.tx : 0,
                 endereco: enderecoTexto,
                 telefone: null,
                 borda: null,
@@ -7693,6 +7844,7 @@
             document.getElementById(`tab-${tabName}`).classList.add('active');
             
             if (tabName === 'cardapio') renderCardapioList();
+            if (tabName === 'taxas') renderTaxasConfig();
             if (tabName === 'bebidas') renderBebidasConfig();
             if (tabName === 'bordas') renderBordasConfig();
             if (tabName === 'financeiro') loadFinanceData();
@@ -8584,19 +8736,28 @@
         // ==========================================
         function initTaxaGrid() {
             const grid = document.getElementById('taxaGrid');
+            if (!grid) return;
             grid.innerHTML = '';
-            
-            for (let i = 1; i <= 25; i++) {
+            // Botões a partir da tabela de taxas (Configurações →
+            // Taxas de Entrega). Sem tabela carregada, volta aos
+            // valores R$ 1–25 de antes.
+            var linhasTaxa = (typeof taxasEntregaPDV !== 'undefined' && taxasEntregaPDV && taxasEntregaPDV.length) ? taxasEntregaPDV : null;
+            function addTaxaBtn(rotulo, valor, area) {
                 const btn = document.createElement('button');
                 btn.className = 'taxa-btn';
-                btn.textContent = `R$${i}`;
-                btn.dataset.value = i;
-                btn.onclick = () => selectTaxa(i, btn);
+                btn.textContent = rotulo;
+                btn.dataset.value = valor;
+                btn.onclick = () => selectTaxa(valor, btn, area);
                 grid.appendChild(btn);
+            }
+            if (linhasTaxa) {
+                linhasTaxa.forEach(function(l){ addTaxaBtn(l.area + ' ' + formatMoney(l.valor), l.valor, l.area); });
+            } else {
+                for (let i = 1; i <= 25; i++) addTaxaBtn('R$' + i, i, '');
             }
         }
 
-        function selectTaxa(valor, btn) {
+        function selectTaxa(valor, btn, area) {
             state.currentTaxa = valor;
             
             if (state.pedidoEmAndamento.ativo) {
@@ -8608,7 +8769,7 @@
             updateTaxaButtons();
             
             const input = document.getElementById('manualInput');
-            const taxaText = `Taxa de Entrega: R$ ${valor},00`;
+            const taxaText = area ? `Taxa de Entrega (${area}): ${formatMoney(valor)}` : `Taxa de Entrega: ${formatMoney(valor)}`;
             
             const lines = input.value.split('\n');
             const filtered = lines.filter(l => !l.includes('Taxa de Entrega'));
