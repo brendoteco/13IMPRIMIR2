@@ -3868,6 +3868,7 @@
                     <i class="fas fa-file-import"></i>
                     <span style="font-size:12px;font-weight:600;white-space:nowrap;">Importar Pedido</span>
                 </button>
+                <span id="selo10SyncBadge" title="Sincronização do cardápio com o Selo10" style="display:inline-flex;align-items:center;font-size:11px;font-weight:600;color:var(--text-muted);background:var(--surface-light);border-radius:18px;padding:0 10px;height:36px;white-space:nowrap;">Selo10: …</span>
                 <button class="btn-icon-header" onclick="abrirModalLucroReal()" title="Lucro Real do Dia" style="background:#27AE60;">
                     <i class="fas fa-sack-dollar"></i>
                 </button>
@@ -4861,6 +4862,21 @@
                     <button class="btn-primary" onclick="addNewPizza()" style="margin-bottom: 15px;">
                         <i class="fas fa-plus"></i> Adicionar Nova Pizza
                     </button>
+                    <div class="cardapio-item" style="border:1px solid #25D366;margin-bottom:15px;">
+                        <div class="cardapio-header">
+                            <div>
+                                <div class="cardapio-title">🌐 Cardápio compartilhado com o Selo10</div>
+                                <div class="cardapio-category" id="selo10SyncStatus">Sincronizando com o site…</div>
+                            </div>
+                        </div>
+                        <div style="font-size:12px;color:var(--text-muted);line-height:1.5;margin:8px 0;">
+                            O cardápio deste PDV é o mesmo do site. Mudanças de preço e foto feitas aqui só aparecem no site depois de publicar.
+                        </div>
+                        <button class="btn-primary" onclick="publicarCardapioSelo10()" style="background:#25D366;">
+                            <i class="fas fa-cloud-upload-alt"></i> Publicar no Selo10
+                        </button>
+                        <div id="selo10PublishStatus" style="font-size:12px;margin-top:8px;color:var(--text-muted);"></div>
+                    </div>
                     <div id="cardapioList"></div>
                 </div>
             </div>
@@ -5201,6 +5217,26 @@
     </div>
 
     <!-- Edit Modal -->
+    <!-- Pedido do Selo10 (link ?pedido=) -->
+    <div class="modal-overlay" id="modalPedidoSelo10">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="pedidoSelo10Numero">Pedido do Selo10</h2>
+                <button class="modal-close" onclick="fecharModalPedidoSelo10()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">O cliente pediu pelo site. Confira os itens e imprima a comanda.</div>
+                <pre id="pedidoSelo10Texto" style="white-space:pre-wrap;font-family:inherit;font-size:14px;line-height:1.5;background:var(--surface-light);border-radius:8px;padding:12px;margin-bottom:14px;"></pre>
+                <button class="btn-primary" onclick="imprimirComandaSelo10()" style="width:100%;padding:16px;font-size:17px;background:#27AE60;">
+                    <i class="fas fa-print"></i> Imprimir comanda
+                </button>
+                <button class="btn-secondary" onclick="fecharModalPedidoSelo10()" style="width:100%;margin-top:10px;">
+                    Fechar
+                </button>
+            </div>
+        </div>
+    </div>
+
     <div class="modal-overlay" id="modalEdit">
         <div class="modal-content">
             <div class="modal-header">
@@ -5288,6 +5324,16 @@
                     <label>Descrição</label>
                     <textarea class="input-field" id="pizzaEditDescricao" rows="3"></textarea>
                 </div>
+                <div class="input-group">
+                    <label>Foto (aparece no site e aqui)</label>
+                    <select class="input-field" id="pizzaEditImagem" onchange="atualizarPreviewImagemPizza()"></select>
+                    <img id="pizzaEditImagemPreview" src="" alt="" style="display:none;width:100%;max-height:180px;object-fit:cover;border-radius:8px;margin-top:8px;" onerror="this.style.display='none'">
+                    <div style="display:flex;gap:8px;margin-top:8px;align-items:center;">
+                        <input type="file" id="pizzaEditImagemUpload" accept="image/*" style="flex:1;font-size:12px;">
+                        <button type="button" class="btn-secondary" onclick="enviarFotoPizzaSelo10()">Enviar foto</button>
+                    </div>
+                    <div id="pizzaEditImagemStatus" style="font-size:11px;color:var(--text-muted);margin-top:4px;"></div>
+                </div>
                 <button class="btn-primary" onclick="savePizzaEdit()">
                     <i class="fas fa-save"></i> Salvar Pizza
                 </button>
@@ -5314,6 +5360,16 @@
                 <div class="input-group">
                     <label>Descrição</label>
                     <textarea class="input-field" id="bebidaEditDescricao" rows="2" placeholder="Descrição opcional"></textarea>
+                </div>
+                <div class="input-group">
+                    <label>Foto (aparece no site e aqui)</label>
+                    <select class="input-field" id="bebidaEditImagem" onchange="atualizarPreviewImagemBebida()"></select>
+                    <img id="bebidaEditImagemPreview" src="" alt="" style="display:none;width:100%;max-height:180px;object-fit:cover;border-radius:8px;margin-top:8px;" onerror="this.style.display='none'">
+                    <div style="display:flex;gap:8px;margin-top:8px;align-items:center;">
+                        <input type="file" id="bebidaEditImagemUpload" accept="image/*" style="flex:1;font-size:12px;">
+                        <button type="button" class="btn-secondary" onclick="enviarFotoBebidaSelo10()">Enviar foto</button>
+                    </div>
+                    <div id="bebidaEditImagemStatus" style="font-size:11px;color:var(--text-muted);margin-top:4px;"></div>
                 </div>
                 <button class="btn-primary" onclick="saveBebidaEdit()">
                     <i class="fas fa-save"></i> Salvar Bebida
@@ -5631,6 +5687,11 @@
             
             // Atualizar info de backup
             updateBackupInfo();
+
+            // INTEGRAÇÃO SELO10: sincronizar o cardápio com o site e
+            // processar pedido vindo do link ?pedido= (se houver).
+            const promessaSyncSelo10 = sincronizarCardapioSelo10();
+            processarPedidoNaUrl(promessaSyncSelo10);
         });
 
         // Ordena o cardápio na mesma sequência do cardápio impresso (num).
@@ -5751,6 +5812,456 @@
             indicator.classList.add('show');
             setTimeout(() => indicator.classList.remove('show'), 2000);
         }
+
+        // ==========================================
+        // INTEGRAÇÃO SELO10 — CARDÁPIO COMPARTILHADO
+        // O cardápio deste PDV é o mesmo do site (Selo10). Ao abrir,
+        // o PDV busca o cardapio.json do repositório Selo10 e mescla
+        // por nome (os números internos do PDV são diferentes dos do
+        // site, por isso o nome é a chave). Sem internet, usa a última
+        // cópia boa salva neste aparelho. "Publicar no Selo10" grava o
+        // cardápio atual no repositório, usando o mesmo token da página
+        // admin (localStorage 'pp_admin_token').
+        // ==========================================
+        const SELO10_BASE = 'https://brendoteco.github.io/Selo10';
+        const SELO10_CARDAPIO_URLS = [
+            SELO10_BASE + '/cardapio.json',
+            'https://raw.githubusercontent.com/brendoteco/Selo10/main/cardapio.json'
+        ];
+        const SELO10_CACHE_KEY = 'pp_cardapio_selo10_v1';
+        const SELO10_GH = { owner: 'brendoteco', repo: 'Selo10', branch: 'main' };
+
+        function imagemSelo10Url(caminho) {
+            if (!caminho) return '';
+            if (/^https?:\/\//i.test(caminho)) return caminho;
+            return SELO10_BASE + '/' + String(caminho).replace(/^\//, '');
+        }
+
+        function selo10Token() {
+            try { return localStorage.getItem('pp_admin_token') || ''; } catch (e) { return ''; }
+        }
+
+        function ghErroLegivel(status) {
+            if (status === 401) return 'Token inválido ou expirado. Cole um token novo na página admin do Selo10 e tente de novo.';
+            if (status === 403) return 'Sem permissão. Confira se o token foi criado só para o repositório Selo10 e com a permissão Contents: Read and write.';
+            if (status === 404) return 'Arquivo ou pasta não encontrado no repositório Selo10.';
+            if (status === 409) return 'Conflito: o arquivo mudou no GitHub. Recarregue a página e tente de novo.';
+            if (status === 422) return 'O GitHub recusou os dados. Confira os campos e tente de novo.';
+            return 'Erro do GitHub (HTTP ' + status + '). Tente de novo.';
+        }
+
+        function atualizarBadgeSelo10(estado, hora) {
+            var textos = {
+                ok: 'Selo10: atualizado ' + (hora || ''),
+                cache: 'Selo10: sem internet — cópia salva',
+                offline: 'Selo10: sem internet',
+                erro: 'Selo10: erro ao sincronizar'
+            };
+            var texto = textos[estado] || textos.erro;
+            var badge = document.getElementById('selo10SyncBadge');
+            if (badge) badge.textContent = texto;
+            var status = document.getElementById('selo10SyncStatus');
+            if (status) status.textContent = texto;
+        }
+
+        async function buscarCardapioSelo10() {
+            for (var i = 0; i < SELO10_CARDAPIO_URLS.length; i++) {
+                try {
+                    var r = await fetch(SELO10_CARDAPIO_URLS[i], { cache: 'no-store' });
+                    if (r.ok) {
+                        var dados = await r.json();
+                        if (Array.isArray(dados) && dados.length) return { dados: dados, origem: 'selo10' };
+                    }
+                } catch (e) { /* tenta a próxima URL */ }
+            }
+            try {
+                var salvo = localStorage.getItem(SELO10_CACHE_KEY);
+                if (salvo) {
+                    var dadosCache = JSON.parse(salvo);
+                    if (Array.isArray(dadosCache) && dadosCache.length) return { dados: dadosCache, origem: 'cache' };
+                }
+            } catch (e) {}
+            return { dados: null, origem: 'offline' };
+        }
+
+        async function sincronizarCardapioSelo10() {
+            var res = await buscarCardapioSelo10();
+            if (!res.dados) { atualizarBadgeSelo10('offline'); return false; }
+            try { localStorage.setItem(SELO10_CACHE_KEY, JSON.stringify(res.dados)); } catch (e) {}
+            var maxId = Math.max.apply(null, (state.CARDAPIO || []).map(function(p){ return p.id || 0; }).concat([0]));
+            res.dados.forEach(function(item) {
+                if (!item || !item.nome) return;
+                var alvo = (state.CARDAPIO || []).find(function(p){ return normalizarNome(p.nome) === normalizarNome(item.nome); });
+                if (alvo) {
+                    alvo.categoria = item.categoria || alvo.categoria;
+                    alvo.descricao = (item.descricao !== undefined) ? item.descricao : alvo.descricao;
+                    if (typeof item.preco === 'number') alvo.preco = item.preco;
+                    if (typeof item.precoGrande === 'number') alvo.precoGrande = item.precoGrande;
+                    if (item.imagem) alvo.imagem = item.imagem;
+                    if (typeof item.destaque === 'boolean') alvo.destaque = item.destaque;
+                } else {
+                    maxId += 1;
+                    state.CARDAPIO.push({
+                        id: maxId,
+                        num: (typeof item.id === 'number') ? item.id : maxId,
+                        nome: item.nome,
+                        categoria: item.categoria || 'pizzas',
+                        preco: item.preco || 0,
+                        precoGrande: item.precoGrande || item.preco || 0,
+                        descricao: item.descricao || '',
+                        imagem: item.imagem || ''
+                    });
+                }
+            });
+            if (typeof aplicarPrecosCustom === 'function') aplicarPrecosCustom();
+            ordenarCardapio();
+            saveData();
+            try { renderPizzas(); renderBebidas(); renderCardapioList(); renderBebidasConfig(); } catch (e) { console.error(e); }
+            var hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            atualizarBadgeSelo10(res.origem === 'selo10' ? 'ok' : 'cache', hora);
+            return true;
+        }
+
+        // ---- GitHub (mesmo token da página admin do Selo10) ----
+        async function ghGetArquivo(caminho) {
+            var token = selo10Token();
+            var r = await fetch('https://api.github.com/repos/' + SELO10_GH.owner + '/' + SELO10_GH.repo + '/contents/' + caminho + '?ref=' + SELO10_GH.branch, {
+                headers: token ? { 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json' } : { 'Accept': 'application/vnd.github+json' }
+            });
+            if (!r.ok) return { ok: false, status: r.status };
+            var j = await r.json();
+            var texto = '';
+            try { texto = decodeURIComponent(escape(atob((j.content || '').replace(/\n/g, '')))); } catch (e) { texto = ''; }
+            var dados = null;
+            try { dados = JSON.parse(texto); } catch (e) {}
+            return { ok: true, status: 200, sha: j.sha, texto: texto, dados: dados };
+        }
+
+        async function ghPutArquivo(caminho, conteudoB64, mensagem, sha) {
+            var token = selo10Token();
+            var corpo = { message: mensagem, content: conteudoB64, branch: SELO10_GH.branch };
+            if (sha) corpo.sha = sha;
+            var r = await fetch('https://api.github.com/repos/' + SELO10_GH.owner + '/' + SELO10_GH.repo + '/contents/' + caminho, {
+                method: 'PUT',
+                headers: { 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' },
+                body: JSON.stringify(corpo)
+            });
+            return { ok: r.ok, status: r.status };
+        }
+
+        async function ghListarPasta(caminho) {
+            var token = selo10Token();
+            var r = await fetch('https://api.github.com/repos/' + SELO10_GH.owner + '/' + SELO10_GH.repo + '/contents/' + caminho + '?ref=' + SELO10_GH.branch, {
+                headers: token ? { 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json' } : { 'Accept': 'application/vnd.github+json' }
+            });
+            if (!r.ok) return [];
+            var j = await r.json();
+            if (!Array.isArray(j)) return [];
+            return j.filter(function(x){ return x.type === 'file'; }).map(function(x){ return { caminho: x.path, nome: x.name }; });
+        }
+
+        var selo10ImagensCache = null;
+        async function listarImagensSelo10() {
+            if (selo10ImagensCache) return selo10ImagensCache;
+            var pastas = await Promise.all([ghListarPasta('imagens'), ghListarPasta('imagens/bebidas')]);
+            var lista = [];
+            pastas[0].forEach(function(f){ lista.push({ caminho: f.caminho, nome: f.nome, grupo: 'Pizzas' }); });
+            pastas[1].forEach(function(f){ lista.push({ caminho: f.caminho, nome: f.nome, grupo: 'Bebidas' }); });
+            selo10ImagensCache = lista;
+            return lista;
+        }
+
+        function preencherSelectImagem(selectEl, valorAtual) {
+            if (!selectEl) return;
+            var opcoes = '<option value="">Sem foto</option>';
+            (selo10ImagensCache || []).forEach(function(f){
+                opcoes += '<option value="' + f.caminho + '"' + (valorAtual === f.caminho ? ' selected' : '') + '>' + f.grupo + ' — ' + f.nome + '</option>';
+            });
+            selectEl.innerHTML = opcoes;
+            if (valorAtual && !selo10ImagensCache.some(function(f){ return f.caminho === valorAtual; })) {
+                var opt = document.createElement('option');
+                opt.value = valorAtual; opt.textContent = 'Atual — ' + valorAtual; opt.selected = true;
+                selectEl.appendChild(opt);
+            }
+        }
+
+        async function carregarImagensParaEdicao(selectEl, valorAtual, previewEl) {
+            try { await listarImagensSelo10(); } catch (e) { console.error(e); }
+            preencherSelectImagem(selectEl, valorAtual);
+            if (previewEl) atualizarPreviewImagem(selectEl, previewEl);
+        }
+
+        function atualizarPreviewImagem(selectEl, previewEl) {
+            if (!previewEl || !selectEl) return;
+            var v = selectEl.value;
+            if (v) { previewEl.src = imagemSelo10Url(v); previewEl.style.display = 'block'; }
+            else { previewEl.src = ''; previewEl.style.display = 'none'; }
+        }
+        function atualizarPreviewImagemPizza() { atualizarPreviewImagem(document.getElementById('pizzaEditImagem'), document.getElementById('pizzaEditImagemPreview')); }
+        function atualizarPreviewImagemBebida() { atualizarPreviewImagem(document.getElementById('bebidaEditImagem'), document.getElementById('bebidaEditImagemPreview')); }
+
+        function nomeArquivoFoto(nomeOriginal) {
+            var base = (nomeOriginal || 'foto.jpg').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9.]+/g, '-').replace(/^-+|-+$/g, '');
+            if (!/\.(jpg|jpeg|png|webp)$/.test(base)) base += '.jpg';
+            return base;
+        }
+
+        function lerArquivoBase64(arquivo) {
+            return new Promise(function(resolve, reject){
+                var leitor = new FileReader();
+                leitor.onload = function(){ resolve(String(leitor.result).split(',')[1] || ''); };
+                leitor.onerror = function(){ reject(new Error('Não consegui ler o arquivo.')); };
+                leitor.readAsDataURL(arquivo);
+            });
+        }
+
+        async function enviarFotoSelo10(arquivo, categoria, selectEl, previewEl, statusEl) {
+            function msg(t, erro) { if (statusEl) { statusEl.textContent = t; statusEl.style.color = erro ? '#E74C3C' : 'var(--text-muted)'; } }
+            if (!arquivo) { msg('Escolha uma foto primeiro.', true); return null; }
+            var token = selo10Token();
+            if (!token) { msg('Falta o token do GitHub. Cole o token na página admin do Selo10 primeiro.', true); return null; }
+            var pasta = (categoria === 'bebidas') ? 'imagens/bebidas' : 'imagens';
+            var nome = nomeArquivoFoto(arquivo.name);
+            var caminho = pasta + '/' + nome;
+            msg('Enviando foto…');
+            try {
+                var b64 = await lerArquivoBase64(arquivo);
+                var atual = await ghGetArquivo(caminho);
+                var r = await ghPutArquivo(caminho, b64, 'Foto enviada pelo PDV: ' + nome, atual.ok ? atual.sha : null);
+                if (!r.ok) { msg(ghErroLegivel(r.status), true); return null; }
+                selo10ImagensCache = null;
+                await listarImagensSelo10();
+                preencherSelectImagem(selectEl, caminho);
+                if (selectEl) selectEl.value = caminho;
+                atualizarPreviewImagem(selectEl, previewEl);
+                msg('Foto enviada!');
+                return caminho;
+            } catch (e) {
+                console.error(e);
+                msg('Erro de rede ao enviar a foto. Confira a internet e tente de novo.', true);
+                return null;
+            }
+        }
+        function enviarFotoPizzaSelo10() {
+            var input = document.getElementById('pizzaEditImagemUpload');
+            var cat = document.getElementById('pizzaEditCategoria').value || 'pizzas';
+            enviarFotoSelo10(input && input.files && input.files[0], cat, document.getElementById('pizzaEditImagem'), document.getElementById('pizzaEditImagemPreview'), document.getElementById('pizzaEditImagemStatus'));
+        }
+        function enviarFotoBebidaSelo10() {
+            var input = document.getElementById('bebidaEditImagemUpload');
+            enviarFotoSelo10(input && input.files && input.files[0], 'bebidas', document.getElementById('bebidaEditImagem'), document.getElementById('bebidaEditImagemPreview'), document.getElementById('bebidaEditImagemStatus'));
+        }
+
+        async function publicarCardapioSelo10() {
+            var statusEl = document.getElementById('selo10PublishStatus');
+            function msg(t, erro) { if (statusEl) { statusEl.textContent = t; statusEl.style.color = erro ? '#E74C3C' : 'var(--text-muted)'; } }
+            var token = selo10Token();
+            if (!token) {
+                msg('Falta o token do GitHub. Abra a página admin do Selo10 (brendoteco.github.io/Selo10/admin.html), cole o token uma vez e tente de novo.', true);
+                showToast('Cole o token do GitHub na página admin primeiro', 'error');
+                return;
+            }
+            msg('Publicando no Selo10…');
+            try {
+                var atual = await ghGetArquivo('cardapio.json');
+                if (!atual.ok && atual.status !== 404) { msg(ghErroLegivel(atual.status), true); return; }
+                var compartilhado = (atual.ok && Array.isArray(atual.dados)) ? atual.dados : [];
+                var porNome = {};
+                compartilhado.forEach(function(it){ porNome[normalizarNome(it.nome)] = it; });
+                var maxId = compartilhado.reduce(function(m, it){ return Math.max(m, it.id || 0); }, 0);
+                var novo = (state.CARDAPIO || []).map(function(p){
+                    var existente = porNome[normalizarNome(p.nome)];
+                    var item = {
+                        id: existente ? existente.id : (++maxId),
+                        nome: p.nome,
+                        categoria: p.categoria || 'pizzas',
+                        preco: p.preco || 0,
+                        descricao: p.descricao || '',
+                        imagem: p.imagem || '',
+                        destaque: existente ? !!existente.destaque : false
+                    };
+                    if (p.categoria !== 'bebidas') item.precoGrande = p.precoGrande || p.preco || 0;
+                    return item;
+                });
+                novo.sort(function(a, b){ return a.id - b.id; });
+                var conteudo = JSON.stringify(novo, null, 2) + '\n';
+                var b64 = btoa(unescape(encodeURIComponent(conteudo)));
+                var r = await ghPutArquivo('cardapio.json', b64, 'Atualizar cardapio pelo PDV', atual.ok ? atual.sha : null);
+                if (!r.ok) { msg(ghErroLegivel(r.status), true); return; }
+                msg('Publicado! O site atualiza em cerca de 1 minuto.');
+                showToast('Cardápio publicado no Selo10!');
+            } catch (e) {
+                console.error(e);
+                msg('Erro de rede ao publicar. Confira a internet e tente de novo.', true);
+            }
+        }
+
+        // ---- Pedido vindo do Selo10 (?pedido=) ----
+        // Reaproveita o MESMO caminho da importação por código PDV1-:
+        // o pedido vira um pedidoEmAndamento (mesmo formato de
+        // importarPedidoPorCodigo) e a comanda é criada por
+        // finalizeCurrentOrder. A única diferença é que o pedido do
+        // link NÃO imprime sozinho (o Bluetooth exige um toque do
+        // funcionário no botão "Imprimir comanda").
+        var suprimirImpressaoAutomatica = false;
+
+        function decodificarPedidoUrl(str) {
+            try {
+                var b64 = String(str || '').replace(/-/g, '+').replace(/_/g, '/');
+                while (b64.length % 4) b64 += '=';
+                var bin = atob(b64);
+                var bytes = new Uint8Array(bin.length);
+                for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                var json = (typeof TextDecoder !== 'undefined')
+                    ? new TextDecoder('utf-8').decode(bytes)
+                    : decodeURIComponent(escape(bin));
+                return JSON.parse(json);
+            } catch (e) { return null; }
+        }
+
+        function validarPedidoSelo10(p) {
+            if (!p || typeof p !== 'object') return false;
+            if (!Array.isArray(p.itens) || p.itens.length === 0) return false;
+            if (typeof p.total !== 'number' || isNaN(p.total)) return false;
+            for (var i = 0; i < p.itens.length; i++) {
+                var it = p.itens[i];
+                if (!it || typeof it.nome !== 'string' || !it.nome.trim()) return false;
+                if (typeof it.preco !== 'number' || isNaN(it.preco)) return false;
+            }
+            return true;
+        }
+
+        // Preço da linha do pedido: vale o preço que o cliente viu no
+        // site (o payload), para as linhas somarem o total cobrado —
+        // o preço do site já inclui borda e desconto de cupom. O
+        // cardápio compartilhado só entra quando o preço do payload
+        // vier zerado ou faltando.
+        function resolverPrecoItemSelo10(it) {
+            var precoPayload = (typeof it.preco === 'number' && !isNaN(it.preco)) ? it.preco : 0;
+            if (precoPayload > 0) return precoPayload;
+            var doCardapio = (state.CARDAPIO || []).find(function(p){ return normalizarNome(p.nome) === normalizarNome(it.nome); });
+            if (!doCardapio) return 0;
+            if (it.tamanho === 'Grande' && typeof doCardapio.precoGrande === 'number') return doCardapio.precoGrande;
+            return doCardapio.preco || 0;
+        }
+
+        // Monta os itens no MESMO formato de importarPedidoPorCodigo
+        // (código PDV1-): pizza com sabores/borda/preço, demais itens
+        // como "manual" e observações como "obs". Quantidade vira uma
+        // entrada por unidade, igual à importação por código.
+        function montarItensPedidoSelo10(payload) {
+            var itensPDV = [];
+            payload.itens.forEach(function(it){
+                var qtd = it.qtd || 1;
+                var ehPizza = !!it.tamanho;
+                for (var k = 0; k < qtd; k++) {
+                    if (ehPizza) {
+                        itensPDV.push({
+                            tipo: 'pizza',
+                            tamanho: it.tamanho,
+                            sabores: [it.nome],
+                            borda: it.borda || null,
+                            preco: resolverPrecoItemSelo10(it)
+                        });
+                    } else {
+                        var precoItem = resolverPrecoItemSelo10(it);
+                        itensPDV.push({
+                            tipo: 'manual',
+                            nome: it.nome,
+                            detalhes: it.nome + '\nValor: ' + formatMoney(precoItem),
+                            preco: precoItem
+                        });
+                    }
+                }
+                if (it.ob) itensPDV.push({ tipo: 'obs', nome: '📝 ' + it.ob, preco: 0 });
+            });
+            if (payload.obs) itensPDV.push({ tipo: 'obs', nome: '📝 ' + payload.obs, preco: 0 });
+            return itensPDV;
+        }
+
+        function pagamentoSelo10ParaPDV(pag) {
+            if (pag === 'pix' || pag === 'cartao' || pag === 'dinheiro') return pag;
+            return 'dinheiro';
+        }
+
+        async function processarPedidoNaUrl(promessaSync) {
+            var params;
+            try { params = new URLSearchParams(window.location.search); } catch (e) { return; }
+            var raw = params.get('pedido');
+            if (!raw) return;
+            // Espera a sincronização do cardápio (no máximo 4s) para
+            // resolver nomes/preços com o cardápio atualizado.
+            try { await Promise.race([promessaSync || Promise.resolve(), new Promise(function(r){ setTimeout(r, 4000); })]); } catch (e) {}
+            var payload = decodificarPedidoUrl(raw);
+            // Limpa o parâmetro da URL para não criar a comanda de novo
+            // se a página for recarregada.
+            try { history.replaceState({}, '', window.location.pathname); } catch (e) {}
+            if (!payload || !validarPedidoSelo10(payload)) {
+                showToast('Link de pedido inválido ou incompleto.', 'error');
+                return;
+            }
+            var itensPDV = montarItensPedidoSelo10(payload);
+            if (!itensPDV.length) { showToast('Pedido vazio ou inválido.', 'error'); return; }
+            // Guarda um pedido em andamento que já exista, para não
+            // perder o trabalho do funcionário.
+            var pedidoAnterior = (state.pedidoEmAndamento && state.pedidoEmAndamento.ativo && state.pedidoEmAndamento.itens.length > 0)
+                ? JSON.parse(JSON.stringify(state.pedidoEmAndamento)) : null;
+            state.pedidoEmAndamento = {
+                ativo: true,
+                itens: itensPDV,
+                total: payload.total,
+                payment: pagamentoSelo10ParaPDV(payload.pagamento),
+                taxa: payload.taxa || 0,
+                endereco: (payload.cliente && payload.cliente.endereco) ? ('Endereço: ' + payload.cliente.endereco) : null,
+                telefone: (payload.cliente && payload.cliente.telefone) ? payload.cliente.telefone : null,
+                borda: null,
+                valorRecebido: 0,
+                clienteNovo: false
+            };
+            // Cria a comanda pelo MESMO finalizeCurrentOrder da
+            // importação por código — sem imprimir sozinho.
+            suprimirImpressaoAutomatica = true;
+            try { finalizeCurrentOrder(); } finally { suprimirImpressaoAutomatica = false; }
+            var comanda = state.comandas[state.comandas.length - 1];
+            if (comanda) {
+                comanda.origem = 'selo10';
+                saveData();
+                updateComandaList();
+                abrirModalPedidoSelo10(comanda);
+            }
+            if (pedidoAnterior) {
+                state.pedidoEmAndamento = pedidoAnterior;
+                saveData();
+                updatePedidoEmAndamentoUI();
+            }
+        }
+
+        function abrirModalPedidoSelo10(comanda) {
+            comandaSelo10AtualId = comanda.id;
+            var elNum = document.getElementById('pedidoSelo10Numero');
+            if (elNum) elNum.textContent = 'Pedido #' + String(comanda.numero).padStart(3, '0') + ' — veio do Selo10';
+            var elTexto = document.getElementById('pedidoSelo10Texto');
+            if (elTexto) elTexto.textContent = comanda.conteudo;
+            var modal = document.getElementById('modalPedidoSelo10');
+            if (modal) modal.classList.add('active');
+            try {
+                var el = document.querySelector('.comanda-item[data-id="' + comanda.id + '"]');
+                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            } catch (e) {}
+        }
+
+        function fecharModalPedidoSelo10() {
+            var modal = document.getElementById('modalPedidoSelo10');
+            if (modal) modal.classList.remove('active');
+            comandaSelo10AtualId = null;
+        }
+
+        function imprimirComandaSelo10() {
+            if (!comandaSelo10AtualId) return;
+            printComandaOptimizedById(comandaSelo10AtualId);
+        }
+
+        var comandaSelo10AtualId = null;
 
         // ==========================================
         // SISTEMA DE IMPRESSÃO MPT-II OTIMIZADO
@@ -6553,7 +7064,9 @@
             updateComandaList();
             updatePedidoEmAndamentoUI();
             
-            if (state.printerConnected || printerDevice) {
+            // O pedido vindo do link do Selo10 NÃO imprime sozinho: o Bluetooth
+            // exige um toque do funcionário (botão "Imprimir comanda").
+            if ((state.printerConnected || printerDevice) && !suprimirImpressaoAutomatica) {
                 setTimeout(() => printComandaOptimized(comanda), 500);
             }
             
@@ -6791,7 +7304,7 @@
             list.innerHTML = state.comandas.map(c => `
                 <div class="comanda-item ${c.printed ? 'printed' : ''}" data-id="${c.id}">
                     <div class="comanda-header">
-                        <span class="comanda-number">#${String(c.numero).padStart(3, '0')}</span>
+                        <span class="comanda-number">#${String(c.numero).padStart(3, '0')}</span>${c.origem === 'selo10' ? ' <span style="font-size:10px;background:#25D366;color:#fff;border-radius:10px;padding:2px 8px;font-weight:700;">🌐 Selo10</span>' : ''}
                         <span class="comanda-time">${new Date(c.timestamp).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'})}</span>
                     </div>
                     <div class="comanda-content">${escapeHtml(c.conteudo)}</div>
@@ -8937,6 +9450,7 @@
             
             container.innerHTML = pizzas.map(p => `
                 <div class="cardapio-item">
+                    ${p.imagem ? `<img src="${imagemSelo10Url(p.imagem)}" alt="" loading="lazy" onerror="this.style.display='none'" style="width:100%;height:110px;object-fit:cover;border-radius:8px;margin-bottom:6px;">` : ''}
                     <div class="cardapio-header">
                         <div>
                             <div class="cardapio-title">${numPizza(p)}${p.nome}</div>
@@ -8963,6 +9477,9 @@
             document.getElementById('pizzaEditPreco').value = '';
             document.getElementById('pizzaEditPrecoGrande').value = '';
             document.getElementById('pizzaEditDescricao').value = '';
+            carregarImagensParaEdicao(document.getElementById('pizzaEditImagem'), '', document.getElementById('pizzaEditImagemPreview'));
+            document.getElementById('pizzaEditImagemUpload').value = '';
+            document.getElementById('pizzaEditImagemStatus').textContent = '';
             document.getElementById('modalPizzaEdit').classList.add('active');
         }
 
@@ -8977,6 +9494,9 @@
             document.getElementById('pizzaEditPreco').value = pizza.preco;
             document.getElementById('pizzaEditPrecoGrande').value = pizza.precoGrande || pizza.preco;
             document.getElementById('pizzaEditDescricao').value = pizza.descricao || '';
+            carregarImagensParaEdicao(document.getElementById('pizzaEditImagem'), pizza.imagem || '', document.getElementById('pizzaEditImagemPreview'));
+            document.getElementById('pizzaEditImagemUpload').value = '';
+            document.getElementById('pizzaEditImagemStatus').textContent = '';
             document.getElementById('modalPizzaEdit').classList.add('active');
         }
 
@@ -8986,6 +9506,7 @@
             const preco = parseFloat(document.getElementById('pizzaEditPreco').value) || 0;
             const precoGrande = parseFloat(document.getElementById('pizzaEditPrecoGrande').value) || preco;
             const descricao = document.getElementById('pizzaEditDescricao').value.trim();
+            const imagem = document.getElementById('pizzaEditImagem').value || '';
 
             if (!nome || !preco) {
                 showToast('Preencha nome e preco', 'error');
@@ -9000,6 +9521,7 @@
                     pizza.preco = preco;
                     pizza.precoGrande = precoGrande;
                     pizza.descricao = descricao;
+                    pizza.imagem = imagem;
                 }
             } else {
                 const newId = Math.max(...state.CARDAPIO.map(p => p.id), 0) + 1;
@@ -9009,7 +9531,8 @@
                     categoria,
                     preco,
                     precoGrande,
-                    descricao
+                    descricao,
+                    imagem
                 });
 
                 // Garante que a pizza nova entre automaticamente em Custos/CMV,
@@ -9072,6 +9595,7 @@
             
             container.innerHTML = bebidas.map(b => `
                 <div class="bebida-item">
+                    ${b.imagem ? `<img src="${imagemSelo10Url(b.imagem)}" alt="" loading="lazy" onerror="this.style.display='none'" style="width:100%;height:110px;object-fit:cover;border-radius:8px;margin-bottom:6px;">` : ''}
                     <div class="bebida-header">
                         <span class="bebida-title">${b.nome}</span>
                         <span class="bebida-price">${formatMoney(b.preco)}</span>
@@ -9093,6 +9617,9 @@
             document.getElementById('bebidaEditNome').value = '';
             document.getElementById('bebidaEditPreco').value = '';
             document.getElementById('bebidaEditDescricao').value = '';
+            carregarImagensParaEdicao(document.getElementById('bebidaEditImagem'), '', document.getElementById('bebidaEditImagemPreview'));
+            document.getElementById('bebidaEditImagemUpload').value = '';
+            document.getElementById('bebidaEditImagemStatus').textContent = '';
             document.getElementById('modalBebidaEdit').classList.add('active');
         }
 
@@ -9105,6 +9632,9 @@
             document.getElementById('bebidaEditNome').value = bebida.nome;
             document.getElementById('bebidaEditPreco').value = bebida.preco;
             document.getElementById('bebidaEditDescricao').value = bebida.descricao || '';
+            carregarImagensParaEdicao(document.getElementById('bebidaEditImagem'), bebida.imagem || '', document.getElementById('bebidaEditImagemPreview'));
+            document.getElementById('bebidaEditImagemUpload').value = '';
+            document.getElementById('bebidaEditImagemStatus').textContent = '';
             document.getElementById('modalBebidaEdit').classList.add('active');
         }
 
@@ -9112,6 +9642,7 @@
             const nome = document.getElementById('bebidaEditNome').value.trim();
             const preco = parseFloat(document.getElementById('bebidaEditPreco').value) || 0;
             const descricao = document.getElementById('bebidaEditDescricao').value.trim();
+            const imagem = document.getElementById('bebidaEditImagem').value || '';
 
             if (!nome || !preco) {
                 showToast('Preencha nome e preco', 'error');
@@ -9124,6 +9655,7 @@
                     bebida.nome = nome;
                     bebida.preco = preco;
                     bebida.descricao = descricao;
+                    bebida.imagem = imagem;
                 }
             } else {
                 const newId = Math.max(...state.CARDAPIO.map(p => p.id), 0) + 1;
@@ -9133,7 +9665,8 @@
                     categoria: 'bebidas',
                     preco,
                     precoGrande: preco,
-                    descricao
+                    descricao,
+                    imagem
                 });
             }
 
