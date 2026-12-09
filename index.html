@@ -6216,6 +6216,7 @@
                 return a.area.localeCompare(b.area, 'pt-BR');
             });
             taxasEntregaPDV = linhas;
+            linhas.forEach(function(l){ desmarcarTaxaExcluida(l.area); });
             try { localStorage.setItem(SELO10_CONFIG_CACHE_KEY, JSON.stringify({ taxasEntrega: taxasEntregaPDV, taxaPadrao: null, distanciaMaximaKm: distanciaMaximaKmPDV })); } catch (e) {}
             try { renderPedidoTaxaGrid(); initTaxaGrid(); } catch (e) {}
             if (!silencioso) { renderTaxasConfig(); showToast('Taxas salvas! Toque em "Publicar no Selo10" para o site atualizar.'); }
@@ -8622,7 +8623,15 @@
             localStorage.setItem('pizzaria_reports', JSON.stringify(lista));
             renderSavedReports();
             showToast('Relatório excluído');
+        }        function desmarcarItemExcluido(nome) {
+            if (!nome) return;
+            try { var m = carregarItensExcluidos(); var k = normalizarNome(nome); if (m[k]) { delete m[k]; localStorage.setItem(ITENS_EXCLUIDOS_KEY, JSON.stringify(m)); } } catch(e){}
         }
+        function desmarcarTaxaExcluida(area) {
+            if (!area) return;
+            try { var m = carregarTaxasExcluidas(); var k = String(area).toLowerCase().trim(); if (m[k]) { delete m[k]; localStorage.setItem(TAXAS_EXCLUIDAS_KEY, JSON.stringify(m)); } } catch(e){}
+        }
+
 
 
 
@@ -10443,6 +10452,7 @@
                 }
             }
 
+            desmarcarItemExcluido(nome);
             saveData();
             renderCardapioList();
             renderPizzas();
@@ -10569,6 +10579,7 @@
                 });
             }
 
+            desmarcarItemExcluido(nome);
             saveData();
             renderBebidasConfig();
             renderBebidas();
