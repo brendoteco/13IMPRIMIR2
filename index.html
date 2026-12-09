@@ -4393,6 +4393,10 @@
                     <i class="fab fa-whatsapp"></i>
                     <span>Enviar Relatório</span>
                 </button>
+                <button class="btn-report" style="background: var(--danger); color: white;" onclick="deleteVendasPeriodo()">
+                    <i class="fas fa-trash"></i>
+                    <span>Excluir vendas</span>
+                </button>
             </div>
             
             <!-- Resumo Geral -->
@@ -8546,6 +8550,7 @@
         // Marca o pedido como cancelado no Firebase, para ele nao voltar.
         function cancelarPedidoFirebaseDaComanda(comanda) {
             if (!comanda) return;
+            if (comanda.pedidoSelo10Id) marcarPedidoCanceladoLocal(comanda.pedidoSelo10Id);
             var pushId = acharPushIdDaComanda(comanda);
             if (pushId) {
                 removerPendenteFirebase(pushId);
@@ -8638,7 +8643,30 @@
             localStorage.setItem('pizzaria_reports', JSON.stringify([]));
             renderSavedReports();
             showToast('Relatórios excluídos');
+        }        // Excluir as vendas do período selecionado no Relatório (histórico
+        // + comandas dentro do período). As comandas do Selo10 também são
+        // canceladas no Firebase, para não voltarem.
+        function deleteVendasPeriodo() {
+            var range = getDateRange();
+            var startTime = range.start.getTime();
+            var endTime = range.end.getTime();
+            var noPeriodo = function(p){ var t = new Date(p.timestamp).getTime(); return t >= startTime && t <= endTime; };
+            var pedidosPeriodo = (state.pedidos || []).filter(noPeriodo);
+            var comandasPeriodo = (state.comandas || []).filter(noPeriodo);
+            var total = pedidosPeriodo.length + comandasPeriodo.length;
+            if (total === 0) { showToast('Nenhuma venda neste período'); return; }
+            var valor = pedidosPeriodo.concat(comandasPeriodo).reduce(function(s, p){ return s + (p.total || 0); }, 0);
+            if (!confirm('Excluir ' + total + ' venda(s) deste período (' + formatMoney(valor) + ')?\n\nOs pedidos somem do relatório e dos custos. Relatórios já salvos (Fechar Caixa) não são apagados.')) return;
+            comandasPeriodo.forEach(function(c){ cancelarPedidoFirebaseDaComanda(c); });
+            state.pedidos = (state.pedidos || []).filter(function(p){ return !noPeriodo(p); });
+            state.comandas = (state.comandas || []).filter(function(p){ return !noPeriodo(p); });
+            saveData();
+            updateComandaList();
+            updateStats();
+            if (typeof atualizarDashCustos === 'function') atualizarDashCustos();
+            showToast(total + ' venda(s) excluída(s)');
         }
+
 
 
 
