@@ -985,6 +985,14 @@
             color: var(--text-muted);
             min-height: 18px;
         }
+        .calc-history-section { margin-top: 12px; border-top: 1px solid var(--surface-light); padding-top: 10px; }
+        .calc-history-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+        .calc-history-clear { background: none; border: none; color: var(--danger); font-size: 11px; font-weight: 700; cursor: pointer; padding: 2px 4px; }
+        .calc-history-list { max-height: 96px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+        .calc-history-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--bg); border-radius: 8px; padding: 7px 10px; font-size: 13px; cursor: pointer; }
+        .calc-history-item:active { background: var(--surface-light); }
+        .calc-history-time { font-size: 11px; color: var(--text-muted); flex-shrink: 0; }
+        .calc-history-empty { font-size: 12px; color: var(--text-muted); text-align: center; padding: 6px 0; }
         
         .calc-value {
             font-size: 32px;
@@ -3293,6 +3301,8 @@
             border: 1px solid var(--surface-light);
             box-shadow: var(--shadow-lg);
             z-index: 899;
+            max-height: calc(100vh - 170px);
+            overflow-y: auto;
             display: none;
             overflow: hidden;
             animation: slideUp 0.2s ease;
@@ -5544,6 +5554,10 @@
                 <button class="calc-btn" onclick="appendCalcFloat('.')">.</button>
                 <button class="calc-btn delete" onclick="deleteCalcFloat()"><i class="fas fa-backspace"></i></button>
                 <button class="calc-btn equals" onclick="calculateFloat()">=</button>
+            </div>
+            <div class="calc-history-section">
+                <div class="calc-history-head"><span>Histórico</span><button class="calc-history-clear" onclick="limparCalcFloatHistory()">Limpar</button></div>
+                <div class="calc-history-list" id="calcHistoryListFloat"></div>
             </div>
         </div>
     </div>
@@ -10853,11 +10867,13 @@
         // CALCULADORA FLUTUANTE
         // ==========================================
         let calcFloatExpr = '';
-        let calcFloatHistory = [];
+        let calcFloatHistory = (function(){ try { var h = JSON.parse(localStorage.getItem('pp_calc_historico_v1') || '[]'); return Array.isArray(h) ? h.slice(0, 10) : []; } catch(e){ return []; } })();
+        function salvarCalcFloatHistory(){ try { localStorage.setItem('pp_calc_historico_v1', JSON.stringify(calcFloatHistory.slice(0, 10))); } catch(e){} }
 
         function toggleCalcFloat() {
             const panel = document.getElementById('calcFloatPanel');
             panel.classList.toggle('active');
+            renderCalcFloatHistory();
         }
 
         function appendCalcFloat(val) {
@@ -10879,15 +10895,46 @@
             try {
                 const result = Function('"use strict"; return (' + calcFloatExpr + ')')();
                 const rounded = Math.round(result * 100) / 100;
-                calcFloatHistory.unshift(calcFloatExpr + ' = ' + rounded);
-                if (calcFloatHistory.length > 5) calcFloatHistory.pop();
-                document.getElementById('calcHistoryFloat').textContent = calcFloatHistory[1] || '';
+                var _hora = new Date();
+                var _hh = String(_hora.getHours()).padStart(2, '0') + ':' + String(_hora.getMinutes()).padStart(2, '0');
+                calcFloatHistory.unshift({e: calcFloatExpr, r: rounded, h: _hh});
+                if (calcFloatHistory.length > 10) calcFloatHistory.length = 10;
+                salvarCalcFloatHistory();
+                renderCalcFloatHistory();
+                var _ant = calcFloatHistory[1];
+                document.getElementById('calcHistoryFloat').textContent = _ant ? (_ant.e + ' = ' + _ant.r) : '';
                 calcFloatExpr = String(rounded);
                 document.getElementById('calcDisplayFloat').textContent = calcFloatExpr;
             } catch (e) {
                 document.getElementById('calcDisplayFloat').textContent = 'Erro';
                 calcFloatExpr = '';
             }
+        }
+        function renderCalcFloatHistory() {
+            var lista = document.getElementById('calcHistoryListFloat');
+            if (!lista) return;
+            if (!calcFloatHistory.length) {
+                lista.innerHTML = '<div class="calc-history-empty">Sem contas ainda — o histórico fica salvo mesmo fechando a calculadora.</div>';
+                return;
+            }
+            lista.innerHTML = calcFloatHistory.map(function(item, i) {
+                return '<div class="calc-history-item" onclick="usarCalcFloatHistory(' + i + ')">' +
+                    '<span>' + item.e + ' = <b>' + item.r + '</b></span>' +
+                    '<span class="calc-history-time">' + (item.h || '') + '</span>' +
+                    '</div>';
+            }).join('');
+        }
+        function usarCalcFloatHistory(i) {
+            var item = calcFloatHistory[i];
+            if (!item) return;
+            calcFloatExpr = String(item.r);
+            document.getElementById('calcDisplayFloat').textContent = calcFloatExpr;
+        }
+        function limparCalcFloatHistory() {
+            calcFloatHistory = [];
+            salvarCalcFloatHistory();
+            renderCalcFloatHistory();
+            document.getElementById('calcHistoryFloat').textContent = '';
         }
 
         // ==========================================
