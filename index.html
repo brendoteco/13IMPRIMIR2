@@ -125,7 +125,6 @@
                 max-width: 46vw !important;
                 white-space: normal !important;
             }
-            .tabs { flex-wrap: wrap; overflow-x: visible; gap: 6px; }
             .tab { padding: 8px 12px; font-size: 12px; }
         }
         
@@ -2007,6 +2006,9 @@
     margin-bottom: 15px;
     border-bottom: 1px solid var(--surface-light);
     overflow-x: auto;
+            flex-wrap: nowrap;
+            touch-action: pan-x;
+            overscroll-behavior-x: contain;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
     padding-bottom: 5px;
@@ -2048,6 +2050,10 @@
         .tab.active {
             color: var(--primary);
             border-bottom-color: var(--primary);
+        }
+        @media (max-width: 520px) {
+            .tabs { display: grid; grid-template-columns: repeat(3, 1fr);         gap: 6px; overflow: visible; border-bottom: none; padding-bottom: 0; }
+.tabs .tab { padding: 10px 6px; font-size: 12px; text-align: center; white-space: normal; line-height: 1.25; min-width: 0; }
         }
         
         .tab-content {
@@ -5097,7 +5103,7 @@
                         <div class="report-details">
                             <div class="report-item">
                                 <span class="label">Versão</span>
-                                <span class="value">PDV Pro MPT-II v3.1</span>
+                                <span class="value">PDV Pro MPT-II v3.2</span>
                             </div>
                             <div class="report-item">
                                 <span class="label">Último Backup</span>
