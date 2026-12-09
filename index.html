@@ -6768,6 +6768,7 @@
                 if (pedido.status === 'impresso') { removerPendenteFirebase(pushId); return; }
                 if (pedido.status !== 'novo' && pedido.status !== 'aguardando impressora') return;
                 if (!pedido.id) { console.warn('[Firebase] Pedido sem id, ignorado:', pushId); return; }
+                if (pedidoCanceladoLocal(pedido.id)) { atualizarStatusPedidoFirebase(pushId, 'cancelado', { canceladoEm: new Date().toISOString() }); removerPendenteFirebase(pushId); return; }
                 var comandaExistente = (state.comandas || []).find(function(c){ return c.pedidoSelo10Id === pedido.id; });
                 if (comandaExistente) {
                     // A comanda já existe (veio pelo link ?pedido= ou pelo
@@ -8024,7 +8025,7 @@
             }
             
             // CORRIGIDO: Lista completa sem limite de altura
-            list.innerHTML = state.comandas.map(c => `
+            list.innerHTML = [...state.comandas].reverse().map(c => `
                 <div class="comanda-item ${c.printed ? 'printed' : ''}" data-id="${c.id}">
                     <div class="comanda-header">
                         <span class="comanda-number">#${String(c.numero).padStart(3, '0')}</span>${c.origem === 'selo10' ? ' <span style="font-size:10px;background:#25D366;color:#fff;border-radius:10px;padding:2px 8px;font-weight:700;">🌐 Selo10</span>' : ''}
@@ -8488,10 +8489,71 @@
             if (await printComandaOptimized(tempComanda)) {
                 showToast('🖨️ Pedido manual impresso!');
             }
+        }        // Pedidos do Selo10 cancelados/excluidos no PDV: ficam lembrados
+        // neste aparelho para o ouvinte do Firebase nao recriar a comanda
+        // quando a pagina recarregar (o registro no Firebase pode
+        // continuar "novo" se o aparelho estiver sem internet na hora).
+        var PEDIDOS_CANCELADOS_KEY = 'pp_pedidos_cancelados_v1';
+        function carregarPedidosCancelados() {
+            try { var m = JSON.parse(localStorage.getItem(PEDIDOS_CANCELADOS_KEY) || '{}'); return (m && typeof m === 'object') ? m : {}; } catch(e){ return {}; }
         }
+        function marcarPedidoCanceladoLocal(pedidoId) {
+            if (!pedidoId) return;
+            try {
+                var m = carregarPedidosCancelados();
+                m[pedidoId] = new Date().toISOString();
+                var chaves = Object.keys(m);
+                if (chaves.length > 200) { delete m[chaves[0]]; }
+                localStorage.setItem(PEDIDOS_CANCELADOS_KEY, JSON.stringify(m));
+            } catch(e){}
+        }
+        function pedidoCanceladoLocal(pedidoId) {
+            if (!pedidoId) return false;
+            try { return !!carregarPedidosCancelados()[pedidoId]; } catch(e){ return false; }
+        }
+        // Acha o pushId do Firebase de uma comanda (pelo mapa de pendentes).
+        function acharPushIdDaComanda(comanda) {
+            if (!comanda) return null;
+            try {
+                var mapa = carregarPendentesFirebase();
+                var chaves = Object.keys(mapa);
+                for (var i = 0; i < chaves.length; i++) {
+                    var item = mapa[chaves[i]];
+                    if (item && (item.comandaId === comanda.id || (comanda.pedidoSelo10Id && item.pedidoId === comanda.pedidoSelo10Id))) return chaves[i];
+                }
+            } catch(e){}
+            return null;
+        }
+        // Marca o pedido como cancelado no Firebase, para ele nao voltar.
+        function cancelarPedidoFirebaseDaComanda(comanda) {
+            if (!comanda) return;
+            var pushId = acharPushIdDaComanda(comanda);
+            if (pushId) {
+                removerPendenteFirebase(pushId);
+                atualizarStatusPedidoFirebase(pushId, 'cancelado', { canceladoEm: new Date().toISOString() });
+            }
+        }
+        // Marca como impresso no Firebase as comandas finalizadas, para nao voltarem.
+        function finalizarPedidosFirebase(comandas) {
+            try {
+                (comandas || []).forEach(function(comanda) {
+                    var pushId = acharPushIdDaComanda(comanda);
+                    if (pushId) {
+                        removerPendenteFirebase(pushId);
+                        atualizarStatusPedidoFirebase(pushId, 'impresso', { impressoEm: new Date().toISOString() });
+                    }
+                });
+            } catch(e){}
+        }
+
 
         function deleteComanda(id) {
             if (!confirm('Excluir este pedido?')) return;
+            var comanda = (state.comandas || []).find(function(c){ return c.id === id; });
+            if (comanda) {
+                if (comanda.pedidoSelo10Id) marcarPedidoCanceladoLocal(comanda.pedidoSelo10Id);
+                cancelarPedidoFirebaseDaComanda(comanda);
+            }
             state.comandas = state.comandas.filter(c => c.id !== id);
             saveData();
             updateComandaList();
@@ -8518,6 +8580,7 @@
                     status: 'completed',
                     completedAt: new Date().toISOString()
                 })));
+                finalizarPedidosFirebase(state.comandas);
                 state.comandas = [];
             }
             
