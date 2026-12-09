@@ -6027,6 +6027,7 @@
             var maxId = Math.max.apply(null, (state.CARDAPIO || []).map(function(p){ return p.id || 0; }).concat([0]));
             res.dados.forEach(function(item) {
                 if (!item || !item.nome) return;
+                    if (itemExcluido(item.nome)) return;
                 var alvo = (state.CARDAPIO || []).find(function(p){ return normalizarNome(p.nome) === normalizarNome(item.nome); });
                 if (alvo) {
                     alvo.categoria = item.categoria || alvo.categoria;
@@ -6049,6 +6050,14 @@
                     });
                 }
             });
+            try {
+                var nomesNoSite = {};
+                (res.dados || []).forEach(function(it){ if (it && it.nome) nomesNoSite[normalizarNome(it.nome)] = true; });
+                var excluidos = carregarItensExcluidos();
+                var mudouExcluidos = false;
+                Object.keys(excluidos).forEach(function(n){ if (!nomesNoSite[n]) { delete excluidos[n]; mudouExcluidos = true; } });
+                if (mudouExcluidos) localStorage.setItem(ITENS_EXCLUIDOS_KEY, JSON.stringify(excluidos));
+            } catch(e){}
             if (typeof aplicarPrecosCustom === 'function') aplicarPrecosCustom();
             ordenarCardapio();
             saveData();
@@ -6122,7 +6131,15 @@
         async function sincronizarConfigSelo10() {
             var res = await buscarConfigSelo10();
             if (!res.dados) return false;
-            taxasEntregaPDV = res.dados;
+            taxasEntregaPDV = (res.dados || []).filter(function(l){ return l && !taxaExcluida(l.area); });
+            try {
+                var areasNoSite = {};
+                (res.dados || []).forEach(function(l){ if (l && l.area) areasNoSite[String(l.area).toLowerCase().trim()] = true; });
+                var taxasEx = carregarTaxasExcluidas();
+                var mudouTaxas = false;
+                Object.keys(taxasEx).forEach(function(a){ if (!areasNoSite[a]) { delete taxasEx[a]; mudouTaxas = true; } });
+                if (mudouTaxas) localStorage.setItem(TAXAS_EXCLUIDAS_KEY, JSON.stringify(taxasEx));
+            } catch(e){}
             try { localStorage.setItem(SELO10_CONFIG_CACHE_KEY, JSON.stringify({ taxasEntrega: taxasEntregaPDV, taxaPadrao: null, distanciaMaximaKm: distanciaMaximaKmPDV })); } catch (e) {}
             try { renderPedidoTaxaGrid(); initTaxaGrid(); renderTaxasConfig(); } catch (e) { console.error(e); }
             return true;
@@ -6159,6 +6176,7 @@
             var area = inputs[i] ? (inputs[i].value || '').trim() : '';
             if (!confirm('Excluir a taxa de "' + (area || 'esta área') + '"?')) return;
             if (!salvarTaxasEntrega(true)) return;
+            marcarTaxaExcluida(area);
             taxasEntregaPDV = taxasEntregaPDV.filter(function(l){ return l.area.toLowerCase() !== area.toLowerCase(); });
             try { localStorage.setItem(SELO10_CONFIG_CACHE_KEY, JSON.stringify({ taxasEntrega: taxasEntregaPDV, taxaPadrao: null, distanciaMaximaKm: distanciaMaximaKmPDV })); } catch (e) {}
             renderTaxasConfig();
@@ -8544,7 +8562,68 @@
                     }
                 });
             } catch(e){}
+        }        // ---- Exclusão em todas as áreas: lápides e cancelamento ----
+        // Itens do cardápio excluídos no PDV: ficam lembrados neste aparelho
+        // para a sincronização com o site não recolocar o item na próxima
+        // carga. Quando a exclusão for publicada no site, a lápide some.
+        var ITENS_EXCLUIDOS_KEY = 'pp_itens_excluidos_v1';
+        function carregarItensExcluidos() {
+            try { var m = JSON.parse(localStorage.getItem(ITENS_EXCLUIDOS_KEY) || '{}'); return (m && typeof m === 'object') ? m : {}; } catch(e){ return {}; }
         }
+        function marcarItemExcluido(nome) {
+            if (!nome) return;
+            try { var m = carregarItensExcluidos(); m[normalizarNome(nome)] = new Date().toISOString(); localStorage.setItem(ITENS_EXCLUIDOS_KEY, JSON.stringify(m)); } catch(e){}
+        }
+        function itemExcluido(nome) {
+            if (!nome) return false;
+            try { return !!carregarItensExcluidos()[normalizarNome(nome)]; } catch(e){ return false; }
+        }
+        // Taxas de entrega excluídas no PDV: mesma lógica das lápides.
+        var TAXAS_EXCLUIDAS_KEY = 'pp_taxas_excluidas_v1';
+        function carregarTaxasExcluidas() {
+            try { var m = JSON.parse(localStorage.getItem(TAXAS_EXCLUIDAS_KEY) || '{}'); return (m && typeof m === 'object') ? m : {}; } catch(e){ return {}; }
+        }
+        function marcarTaxaExcluida(area) {
+            if (!area) return;
+            try { var m = carregarTaxasExcluidas(); m[String(area).toLowerCase().trim()] = new Date().toISOString(); localStorage.setItem(TAXAS_EXCLUIDAS_KEY, JSON.stringify(m)); } catch(e){}
+        }
+        function taxaExcluida(area) {
+            if (!area) return false;
+            try { return !!carregarTaxasExcluidas()[String(area).toLowerCase().trim()]; } catch(e){ return false; }
+        }
+        // Cancela no Firebase todos os pedidos pendentes (usado no
+        // "Apagar todos os dados", para as comandas não voltarem).
+        function cancelarTodosPedidosFirebase() {
+            try {
+                var mapa = carregarPendentesFirebase();
+                var chaves = Object.keys(mapa);
+                chaves.forEach(function(pushId) {
+                    var item = mapa[pushId];
+                    if (item && item.pedidoId) marcarPedidoCanceladoLocal(item.pedidoId);
+                    atualizarStatusPedidoFirebase(pushId, 'cancelado', { canceladoEm: new Date().toISOString() });
+                });
+                salvarPendentesFirebase({});
+            } catch(e){}
+        }
+        // Excluir um pedido do histórico (não volta: já está "impresso" no Firebase).
+        function deletePedidoHistorico(id) {
+            if (!confirm('Excluir este pedido do histórico?')) return;
+            state.pedidos = (state.pedidos || []).filter(function(p){ return String(p.id) !== String(id); });
+            saveData();
+            loadPedidos();
+            showToast('Pedido excluído do histórico');
+        }
+        // Excluir um relatório salvo.
+        function deleteSavedReport(index) {
+            var lista = JSON.parse(localStorage.getItem('pizzaria_reports') || '[]');
+            if (!lista[index]) return;
+            if (!confirm('Excluir este relatório?')) return;
+            lista.splice(index, 1);
+            localStorage.setItem('pizzaria_reports', JSON.stringify(lista));
+            renderSavedReports();
+            showToast('Relatório excluído');
+        }
+
 
 
         function deleteComanda(id) {
@@ -9893,7 +9972,7 @@
                 <div class="report-details" style="margin-bottom: 10px; cursor: pointer;" onclick="loadReport(${i})">
                     <div class="report-item">
                         <span class="label">${new Date(r.timestamp).toLocaleDateString('pt-BR')}</span>
-                        <span class="value">${formatMoney(r.faturamento)}</span>
+                        <span class="value">${formatMoney(r.faturamento)}</span><button class="btn-action-sm btn-delete" style="margin-left: 8px;" onclick="event.stopPropagation(); deleteSavedReport(${i})" title="Excluir relatório"><i class="fas fa-trash"></i></button>
                     </div>
                     <div style="font-size: 11px; color: var(--text-muted);">
                         ${r.totalPedidos} pedidos - ${new Date(r.period.start).toLocaleDateString('pt-BR')} a ${new Date(r.period.end).toLocaleDateString('pt-BR')}
@@ -9970,6 +10049,9 @@
                         <button class="btn-action-sm btn-print" onclick="reprintOrder('${p.id}')">
                             <i class="fas fa-print"></i>
                         </button>
+                            <button class="btn-action-sm btn-delete" onclick="deletePedidoHistorico('${p.id}')" title="Excluir do histórico">
+                                <i class="fas fa-trash"></i>
+                            </button>
                     </div>
                 </div>
             `).join('');
@@ -10097,6 +10179,7 @@
                 return;
             }
 
+            cancelarTodosPedidosFirebase();
             localStorage.removeItem('pizzaria_pdv_pro_data_v3');
             localStorage.removeItem('pizzaria_reports');
             
@@ -10388,7 +10471,8 @@
 
         function deletePizza(id) {
             if (!confirm('Excluir esta pizza?')) return;
-            
+            var pizza = (state.CARDAPIO || []).find(function(p){ return p.id === id; });
+            if (pizza) marcarItemExcluido(pizza.nome);
             state.CARDAPIO = state.CARDAPIO.filter(p => p.id !== id);
             saveData();
             renderCardapioList();
@@ -10494,7 +10578,8 @@
 
         function deleteBebida(id) {
             if (!confirm('Excluir esta bebida?')) return;
-            
+            var bebida = (state.CARDAPIO || []).find(function(p){ return p.id === id; });
+            if (bebida) marcarItemExcluido(bebida.nome);
             state.CARDAPIO = state.CARDAPIO.filter(p => p.id !== id);
             saveData();
             renderBebidasConfig();
@@ -11373,6 +11458,7 @@
         function removerCustoFixo(i) {
             custosState.fixos.splice(i, 1);
             renderCustosFixos();
+            salvarCustosState();
         }
 
         function salvarCustosFixos() {
