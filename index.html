@@ -4847,6 +4847,7 @@
                 <button class="tab" onclick="showConfigTab('financeiro')">Financeiro</button>
                 <button class="tab" onclick="showConfigTab('backup')">Backup</button>
                 <button class="tab" onclick="showConfigTab('seguranca')">Segurança</button>
+                <button class="tab" onclick="showConfigTab('promocoes')">Promoções</button>
             </div>
             
             <!-- Tab Geral -->
@@ -5130,6 +5131,73 @@
                     <button class="btn-primary" onclick="changePassword()">
                         <i class="fas fa-key"></i> Alterar Senha
                     </button>
+                </div>
+            </div>
+
+            <!-- Tab Promoções -->
+            <div class="tab-content" id="tab-promocoes">
+                <div class="settings-section">
+                    <div class="settings-title">Pedidos do Selo10</div>
+                    <div class="input-group">
+                        <label>WhatsApp que recebe os pedidos</label>
+                        <input type="text" class="input-field" id="cfgSelo10Whats" placeholder="Ex: 61999969637">
+                    </div>
+                    <p style="color: var(--text-muted); font-size: 12px; margin-top: -6px;">É o número que aparece no pedido do cliente. Diferente do WhatsApp de envio de comandas (aba Geral).</p>
+                </div>
+                <div class="settings-section">
+                    <div class="settings-title">Pix</div>
+                    <div class="input-group">
+                        <label>Chave Pix</label>
+                        <input type="text" class="input-field" id="cfgSelo10ChavePix" placeholder="Ex: email, CPF ou telefone">
+                    </div>
+                    <div class="input-group">
+                        <label>Nome no Pix</label>
+                        <input type="text" class="input-field" id="cfgSelo10NomePix" placeholder="Ex: Carla Arcanjo Costa">
+                    </div>
+                    <div class="input-group">
+                        <label>Banco</label>
+                        <input type="text" class="input-field" id="cfgSelo10BancoPix" placeholder="Ex: Nubank">
+                    </div>
+                </div>
+                <div class="settings-section">
+                    <div class="settings-title">Promoção</div>
+                    <div class="input-group">
+                        <label>Promoção ativa</label>
+                        <select class="input-field" id="cfgSelo10PromoAtiva">
+                            <option value="sim">Sim — mostra o banner</option>
+                            <option value="nao">Não — esconde o banner</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label>Texto da promoção</label>
+                        <input type="text" class="input-field" id="cfgSelo10PromoTexto" placeholder="Ex: 🔥 Promoção do dia: ...">
+                    </div>
+                    <div class="input-group">
+                        <label>Preço da Pizza Grande 3 Sabores (R$)</label>
+                        <input type="text" class="input-field" id="cfgSelo10PrecoTres" inputmode="decimal" placeholder="Ex: 79,90">
+                    </div>
+                </div>
+                <div class="settings-section">
+                    <div class="settings-title">Cupom de desconto</div>
+                    <div class="input-group">
+                        <label>Cupom ativo</label>
+                        <select class="input-field" id="cfgSelo10CupomAtivo">
+                            <option value="sim">Sim</option>
+                            <option value="nao">Não</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label>Código do cupom</label>
+                        <input type="text" class="input-field" id="cfgSelo10CupomCodigo" placeholder="Ex: PIZZA10">
+                    </div>
+                    <div class="input-group">
+                        <label>Desconto do cupom (%)</label>
+                        <input type="text" class="input-field" id="cfgSelo10CupomDesconto" inputmode="decimal" placeholder="Ex: 10">
+                    </div>
+                    <button class="btn-primary" onclick="salvarConfigSelo10()">
+                        <i class="fas fa-save"></i> Salvar Promoções
+                    </button>
+                    <p style="color: var(--text-muted); font-size: 12px; margin-top: 10px;">Depois de salvar, toque em "Publicar no Selo10" (aba Cardápio) para o site mudar em cerca de 1 minuto.</p>
                 </div>
             </div>
         </section>
@@ -5670,6 +5738,18 @@
                 senha: PDV_SENHA_HASH,
                 larguraPapel: 32,
                 whatsappComanda: '5561998549408',
+                selo10: {
+                    whatsappNumero: '61999969637',
+                    chavePix: 'carla_33kk@hotmail.com',
+                    nomePix: 'Carla Arcanjo Costa',
+                    bancoPix: 'Nubank',
+                    promocaoAtiva: true,
+                    promocaoTexto: '🔥 Promoção do dia: Pizza Grande 3 Sabores por apenas R$ 79,90 exceto califórnia!',
+                    precoTresSaboresGrande: 79.90,
+                    cupomAtivo: false,
+                    cupomCodigo: 'PIZZA10',
+                    cupomDesconto: 0.10
+                },
                 precoTresSabores: 79.90
             },
             bordas: DEFAULT_BORDAS.map(b => ({ ...b })),
@@ -6010,6 +6090,7 @@
                     var r = await fetch(SELO10_CARDAPIO_URLS[i], { cache: 'no-store' });
                     if (r.ok) {
                         var dados = await r.json();
+                        aplicarConfigSelo10PDV(dados);
                         if (Array.isArray(dados) && dados.length) return { dados: dados, origem: 'selo10' };
                     }
                 } catch (e) { /* tenta a próxima URL */ }
@@ -6122,6 +6203,7 @@
             try {
                 var salvo = localStorage.getItem(SELO10_CONFIG_CACHE_KEY);
                 if (salvo) {
+                    aplicarConfigSelo10PDV(JSON.parse(salvo));
                     var normCache = normalizarTaxasEntregaPDV(JSON.parse(salvo));
                     if (normCache) {
                         if (normCache.distanciaMaximaKm != null) distanciaMaximaKmPDV = normCache.distanciaMaximaKm;
@@ -6396,7 +6478,9 @@
                 // Publica também as taxas de entrega (config.json)
                 var configAtual = await ghGetArquivo('config.json');
                 if (!configAtual.ok && configAtual.status !== 404) { msg('Cardápio publicado, mas as taxas não foram: ' + ghErroLegivel(configAtual.status), true); return; }
-                var configConteudo = JSON.stringify({ distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: (taxasEntregaPDV || []).map(function(l){ return { area: l.area, valor: l.valor, distanciaKm: (typeof l.distanciaKm === 'number' ? l.distanciaKm : null) }; }), taxaPadrao: null }, null, 2) + '\n';
+                var baseConfig = (configAtual.ok && configAtual.dados && typeof configAtual.dados === 'object' && !Array.isArray(configAtual.dados)) ? configAtual.dados : {};
+                var cfgSelo10 = garantirSelo10Config();
+                var configConteudo = JSON.stringify(Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: (taxasEntregaPDV || []).map(function(l){ return { area: l.area, valor: l.valor, distanciaKm: (typeof l.distanciaKm === 'number' ? l.distanciaKm : null) }; }), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto }), null, 2) + '\n';
                 var b64c = btoa(unescape(encodeURIComponent(configConteudo)));
                 var rc = await ghPutArquivo('config.json', b64c, 'Atualizar taxas de entrega pelo PDV', configAtual.ok ? configAtual.sha : null);
                 if (!rc.ok) { msg('Cardápio publicado, mas as taxas não foram: ' + ghErroLegivel(rc.status), true); return; }
@@ -7987,6 +8071,7 @@
             if (tabName === 'bebidas') renderBebidasConfig();
             if (tabName === 'bordas') renderBordasConfig();
             if (tabName === 'financeiro') loadFinanceData();
+            if (tabName === 'promocoes') preencherConfigSelo10();
         }
 
         // ==========================================
@@ -8665,7 +8750,83 @@
             updateStats();
             if (typeof atualizarDashCustos === 'function') atualizarDashCustos();
             showToast(total + ' venda(s) excluída(s)');
+        }        // ---- Configurações do Selo10 (WhatsApp, Pix, promoção, cupom) ----
+        // Valores padrão = os atuais do site. O PDV carrega do
+        // config.json do Selo10 (buscarConfigSelo10) e publica junto
+        // no "Publicar no Selo10".
+        function selo10ConfigPadrao() {
+            return {
+                whatsappNumero: '61999969637',
+                chavePix: 'carla_33kk@hotmail.com',
+                nomePix: 'Carla Arcanjo Costa',
+                bancoPix: 'Nubank',
+                promocaoAtiva: true,
+                promocaoTexto: '🔥 Promoção do dia: Pizza Grande 3 Sabores por apenas R$ 79,90 exceto califórnia!',
+                precoTresSaboresGrande: 79.90,
+                cupomAtivo: false,
+                cupomCodigo: 'PIZZA10',
+                cupomDesconto: 0.10
+            };
         }
+        function garantirSelo10Config() {
+            var padrao = selo10ConfigPadrao();
+            if (!state.config) state.config = {};
+            if (!state.config.selo10 || typeof state.config.selo10 !== 'object') state.config.selo10 = {};
+            var c = state.config.selo10;
+            Object.keys(padrao).forEach(function(k){ if (c[k] === undefined || c[k] === null) c[k] = padrao[k]; });
+            return c;
+        }
+        function aplicarConfigSelo10PDV(dados) {
+            if (!dados || typeof dados !== 'object') return;
+            var c = garantirSelo10Config();
+            if (typeof dados.whatsappNumero === 'string' && dados.whatsappNumero.replace(/\D/g, '').length >= 10) c.whatsappNumero = dados.whatsappNumero.replace(/\D/g, '');
+            if (typeof dados.chavePix === 'string' && dados.chavePix.trim()) c.chavePix = dados.chavePix.trim();
+            if (typeof dados.nomePix === 'string' && dados.nomePix.trim()) c.nomePix = dados.nomePix.trim();
+            if (typeof dados.bancoPix === 'string' && dados.bancoPix.trim()) c.bancoPix = dados.bancoPix.trim();
+            if (typeof dados.promocaoAtiva === 'boolean') c.promocaoAtiva = dados.promocaoAtiva;
+            if (typeof dados.promocaoTexto === 'string' && dados.promocaoTexto.trim()) c.promocaoTexto = dados.promocaoTexto.trim();
+            if (typeof dados.precoTresSaboresGrande === 'number' && !isNaN(dados.precoTresSaboresGrande) && dados.precoTresSaboresGrande > 0) c.precoTresSaboresGrande = dados.precoTresSaboresGrande;
+            if (typeof dados.cupomAtivo === 'boolean') c.cupomAtivo = dados.cupomAtivo;
+            if (typeof dados.cupomCodigo === 'string' && dados.cupomCodigo.trim()) c.cupomCodigo = dados.cupomCodigo.trim().toUpperCase();
+            if (typeof dados.cupomDesconto === 'number' && !isNaN(dados.cupomDesconto) && dados.cupomDesconto > 0 && dados.cupomDesconto < 1) c.cupomDesconto = dados.cupomDesconto;
+        }
+        function preencherConfigSelo10() {
+            var c = garantirSelo10Config();
+            var set = function(id, v){ var el = document.getElementById(id); if (el) el.value = v; };
+            set('cfgSelo10Whats', c.whatsappNumero);
+            set('cfgSelo10ChavePix', c.chavePix);
+            set('cfgSelo10NomePix', c.nomePix);
+            set('cfgSelo10BancoPix', c.bancoPix);
+            set('cfgSelo10PromoAtiva', c.promocaoAtiva ? 'sim' : 'nao');
+            set('cfgSelo10PromoTexto', c.promocaoTexto);
+            set('cfgSelo10PrecoTres', String(c.precoTresSaboresGrande).replace('.', ','));
+            set('cfgSelo10CupomAtivo', c.cupomAtivo ? 'sim' : 'nao');
+            set('cfgSelo10CupomCodigo', c.cupomCodigo);
+            set('cfgSelo10CupomDesconto', String(Math.round(c.cupomDesconto * 100)));
+        }
+        function salvarConfigSelo10() {
+            var c = garantirSelo10Config();
+            var val = function(id){ var el = document.getElementById(id); return el ? el.value : ''; };
+            var whats = val('cfgSelo10Whats').replace(/\D/g, '');
+            if (whats.length < 10) { showToast('WhatsApp inválido — use DDD + número', 'error'); return; }
+            c.whatsappNumero = whats;
+            var chave = val('cfgSelo10ChavePix').trim();
+            if (!chave) { showToast('Informe a chave Pix', 'error'); return; }
+            c.chavePix = chave;
+            c.nomePix = val('cfgSelo10NomePix').trim();
+            c.bancoPix = val('cfgSelo10BancoPix').trim();
+            c.promocaoAtiva = val('cfgSelo10PromoAtiva') === 'sim';
+            c.promocaoTexto = val('cfgSelo10PromoTexto').trim();
+            var preco = parseFloat(val('cfgSelo10PrecoTres').replace(',', '.'));
+            if (!isNaN(preco) && preco > 0) c.precoTresSaboresGrande = preco;
+            c.cupomAtivo = val('cfgSelo10CupomAtivo') === 'sim';
+            c.cupomCodigo = val('cfgSelo10CupomCodigo').trim().toUpperCase();
+            var desc = parseFloat(val('cfgSelo10CupomDesconto').replace(',', '.'));
+            if (!isNaN(desc) && desc > 0 && desc < 100) c.cupomDesconto = desc / 100;
+            saveData();
+            showToast('Configurações salvas! Toque em "Publicar no Selo10" para mudar o site.');
+        }
+
 
 
 
