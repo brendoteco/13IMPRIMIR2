@@ -2052,8 +2052,10 @@
             border-bottom-color: var(--primary);
         }
         @media (max-width: 520px) {
-            .tabs { display: grid; grid-template-columns: repeat(3, 1fr);         gap: 6px; overflow: visible; border-bottom: none; padding-bottom: 0; }
-.tabs .tab { padding: 10px 6px; font-size: 12px; text-align: center; white-space: normal; line-height: 1.25; min-width: 0; }
+.header { position: sticky; top: 0; }
+.main-content { margin-top: 0; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr);         gap: 6px; overflow: visible; border-bottom: none; padding-bottom: 0; }
+    .tabs .tab { padding: 10px 6px; font-size: 12px; text-align: center; white-space: normal; line-height: 1.25; min-width: 0; }
         }
         
         .tab-content {
@@ -5103,7 +5105,7 @@
                         <div class="report-details">
                             <div class="report-item">
                                 <span class="label">Versão</span>
-                                <span class="value">PDV Pro MPT-II v3.2</span>
+                                <span class="value">PDV Pro MPT-II v3.3</span>
                             </div>
                             <div class="report-item">
                                 <span class="label">Último Backup</span>
