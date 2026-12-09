@@ -1998,7 +1998,7 @@
         }
         
         .btn-cardapio-edit { background: var(--info); color: white; }
-        .btn-cardapio-delete { background: var(--danger); color: white; }
+        .btn-cardapio-delete { background: var(--danger); color: white; } .btn-cardapio-ativar { background: var(--success); color: white; } .btn-cardapio-desativar { background: #95A5A6; color: white; } .btn-bebida-ativar { background: var(--success); color: white; } .btn-bebida-desativar { background: #95A5A6; color: white; } .btn-config-ativar { background: var(--success) !important; color: white !important; } .btn-config-desativar { background: #95A5A6 !important; color: white !important; } .item-inativa { opacity: .55; } .selo-inativa { display: inline-block; background: var(--danger); color: #fff; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 10px; margin-left: 6px; vertical-align: middle; }
         
         .tabs {
     display: flex;
@@ -4945,7 +4945,7 @@
                             </div>
                         </div>
                         <div style="font-size:12px;color:var(--text-muted);line-height:1.5;margin:8px 0;">
-                            O cardápio deste PDV é o mesmo do site. Mudanças de preço e foto feitas aqui só aparecem no site depois de publicar.
+                            O cardápio deste PDV é o mesmo do site. Mudanças de preço e foto feitas aqui, e itens desativados, só aparecem no site depois de publicar.
                         </div>
                         <button class="btn-primary" onclick="publicarCardapioSelo10()" style="background:#25D366;">
                             <i class="fas fa-cloud-upload-alt"></i> Publicar no Selo10
@@ -5105,7 +5105,7 @@
                         <div class="report-details">
                             <div class="report-item">
                                 <span class="label">Versão</span>
-                                <span class="value">PDV Pro MPT-II v3.3</span>
+                                <span class="value">PDV Pro MPT-II v3.4</span>
                             </div>
                             <div class="report-item">
                                 <span class="label">Último Backup</span>
@@ -6464,7 +6464,7 @@
                 var porNome = {};
                 compartilhado.forEach(function(it){ porNome[normalizarNome(it.nome)] = it; });
                 var maxId = compartilhado.reduce(function(m, it){ return Math.max(m, it.id || 0); }, 0);
-                var novo = (state.CARDAPIO || []).map(function(p){
+                var novo = (state.CARDAPIO || []).filter(itemAtivo).map(function(p){
                     var existente = porNome[normalizarNome(p.nome)];
                     var item = {
                         id: existente ? existente.id : (++maxId),
@@ -6488,7 +6488,7 @@
                 if (!configAtual.ok && configAtual.status !== 404) { msg('Cardápio publicado, mas as taxas não foram: ' + ghErroLegivel(configAtual.status), true); return; }
                 var baseConfig = (configAtual.ok && configAtual.dados && typeof configAtual.dados === 'object' && !Array.isArray(configAtual.dados)) ? configAtual.dados : {};
                 var cfgSelo10 = garantirSelo10Config();
-                var configConteudo = JSON.stringify(Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: (taxasEntregaPDV || []).map(function(l){ return { area: l.area, valor: l.valor, distanciaKm: (typeof l.distanciaKm === 'number' ? l.distanciaKm : null) }; }), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto }), null, 2) + '\n';
+                var configConteudo = JSON.stringify(Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: (taxasEntregaPDV || []).map(function(l){ return { area: l.area, valor: l.valor, distanciaKm: (typeof l.distanciaKm === 'number' ? l.distanciaKm : null) }; }), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) }), null, 2) + '\n';
                 var b64c = btoa(unescape(encodeURIComponent(configConteudo)));
                 var rc = await ghPutArquivo('config.json', b64c, 'Atualizar taxas de entrega pelo PDV', configAtual.ok ? configAtual.sha : null);
                 if (!rc.ok) { msg('Cardápio publicado, mas as taxas não foram: ' + ghErroLegivel(rc.status), true); return; }
@@ -7434,7 +7434,7 @@
             
             // Render opções de borda
             const bordaContainer = document.getElementById('editItemBordaOptions');
-            bordaContainer.innerHTML = state.bordas.map(b => `
+            bordaContainer.innerHTML = state.bordas.filter(itemAtivo).map(b => `
                 <button class="borda-option-btn ${item.borda === b.nome ? 'selected' : ''}" 
                         onclick="selectEditItemBorda('${b.id}')">
                     ${b.nome} ${b.preco > 0 ? '(+' + formatMoney(b.preco) + ')' : ''}
@@ -7646,7 +7646,7 @@
 
         function renderPedidoBordaGrid() {
             const grid = document.getElementById('pedidoBordaGrid');
-            grid.innerHTML = state.bordas.map(b => `
+            grid.innerHTML = state.bordas.filter(itemAtivo).map(b => `
                 <button class="pedido-borda-btn ${state.pedidoEmAndamento.borda?.id === b.id ? 'selected' : ''}" 
                         onclick="selectPedidoBorda('${b.id}')">
                     <span>${b.nome}</span>
@@ -8089,7 +8089,7 @@
             const container = document.getElementById('bordaChips');
             if (!container) return;
             
-            container.innerHTML = state.bordas.map(b => `
+            container.innerHTML = state.bordas.filter(itemAtivo).map(b => `
                 <div class="borda-chip ${state.selectedBorda?.id === b.id ? 'selected' : ''}" 
                      onclick="selectBordaChip('${b.id}')">
                     ${b.nome}
@@ -8381,7 +8381,7 @@
             const pizzas = state.CARDAPIO.filter(p => 
                 p.categoria !== 'bebidas' && 
                 p.id !== state.multiFlavor.base.id &&
-                p.id !== state.multiFlavor.second?.id
+                p.id !== state.multiFlavor.second?.id && itemAtivo(p)
             );
             
             const isStep3 = state.multiFlavor.second !== null && state.multiFlavor.max === 3;
@@ -8430,7 +8430,7 @@
 
         function renderBordas() {
             const grid = document.getElementById('bordaGrid');
-            grid.innerHTML = state.bordas.map(b => `
+            grid.innerHTML = state.bordas.filter(itemAtivo).map(b => `
                 <div class="borda-option ${state.multiFlavor.borda?.id === b.id ? 'selected' : ''}" 
                      onclick="selectMultiBorda('${b.id}')">
                     <span class="name">${b.nome}</span>
@@ -9035,10 +9035,10 @@
             const searching = !!state.searchQuery;
 
             let filtered = searching
-                ? state.CARDAPIO.filter(p => p.categoria !== 'bebidas')
+                ? state.CARDAPIO.filter(p => p.categoria !== 'bebidas' && itemAtivo(p))
                 : (state.currentCategory === 'todos'
-                    ? state.CARDAPIO.filter(p => p.categoria !== 'bebidas')
-                    : state.CARDAPIO.filter(p => p.categoria === state.currentCategory));
+                    ? state.CARDAPIO.filter(p => p.categoria !== 'bebidas' && itemAtivo(p))
+                    : state.CARDAPIO.filter(p => p.categoria === state.currentCategory && itemAtivo(p)));
 
             if (searching) {
                 filtered = filtered.filter(matchesSearch);
@@ -9157,7 +9157,7 @@
 
         function renderBebidas() {
             const grid = document.getElementById('bebidasGrid');
-            let bebidas = state.CARDAPIO.filter(p => p.categoria === 'bebidas');
+            let bebidas = state.CARDAPIO.filter(p => p.categoria === 'bebidas' && itemAtivo(p));
 
             if (state.searchQuery) {
                 bebidas = bebidas.filter(matchesSearch);
@@ -10471,19 +10471,19 @@
         }
 
         // ==========================================
-        // BORDAS CONFIG
+        function itemAtivo(x) { return !x || x.ativo !== false; } function idBordaSelo10(id) { if (id === 'sem') return 'sem_borda'; if (id === 'cream') return 'cream_cheese'; if (id === 'doce_leite') return 'doce_de_leite'; return id; } // BORDAS CONFIG
         // ==========================================
         function renderBordasConfig() {
             const container = document.getElementById('bordasConfigList');
             container.innerHTML = state.bordas.map(b => `
-                <div class="borda-config-item">
+                <div class="borda-config-item${itemAtivo(b) ? '' : ' item-inativa'}">
                     <div class="borda-config-header">
-                        <span class="borda-config-name">${b.nome}</span>
+                        <span class="borda-config-name">${b.nome}${itemAtivo(b) ? '' : '<span class="selo-inativa">Desativada</span>'}</span>
                         <span class="borda-config-price">${formatMoney(b.preco)}</span>
                     </div>
                     <div class="borda-config-actions">
                         <button class="btn-config-sm btn-edit-config" onclick="editBorda('${b.id}')">Editar</button>
-                        ${b.id !== 'sem' ? `<button class="btn-config-sm btn-delete-config" onclick="deleteBorda('${b.id}')">Excluir</button>` : ''}
+                        ${b.id !== 'sem' ? (itemAtivo(b) ? `<button class="btn-config-sm btn-config-desativar" onclick="toggleBordaAtiva('${b.id}')">Desativar</button>` : `<button class="btn-config-sm btn-config-ativar" onclick="toggleBordaAtiva('${b.id}')">Ativar</button>`) + `<button class="btn-config-sm btn-delete-config" onclick="deleteBorda('${b.id}')">Excluir</button>` : ''}
                     </div>
                 </div>
             `).join('');
@@ -10508,7 +10508,7 @@
             document.getElementById('modalBordaEdit').classList.add('active');
         }
 
-        function saveBordaEdit() {
+        function toggleBordaAtiva(id) { const b = state.bordas.find(x => x.id === id); if (!b) return; b.ativo = !itemAtivo(b); if (!itemAtivo(b)) { const padrao = state.bordas[0]; if (state.selectedBorda && state.selectedBorda.id === id) state.selectedBorda = padrao; if (state.pedidoEmAndamento && state.pedidoEmAndamento.borda && state.pedidoEmAndamento.borda.id === id) state.pedidoEmAndamento.borda = padrao; if (state.multiFlavor && state.multiFlavor.borda && state.multiFlavor.borda.id === id) state.multiFlavor.borda = padrao; } saveData(); renderBordasConfig(); renderBordaChips(); renderPedidoBordaGrid(); renderBordas(); showToast(itemAtivo(b) ? 'Borda ativada! Toque em "Publicar no Selo10" para voltar ao site.' : 'Borda desativada! Toque em "Publicar no Selo10" para sumir do site.'); } function saveBordaEdit() {
             const nome = document.getElementById('bordaEditNome').value.trim();
             const preco = parseFloat(document.getElementById('bordaEditPreco').value) || 0;
 
@@ -10525,7 +10525,7 @@
                 }
             } else {
                 const newId = 'borda-' + Date.now();
-                state.bordas.push({ id: newId, nome, preco });
+                state.bordas.push({ id: newId, nome, preco, ativo: true });
             }
 
             saveData();
@@ -10562,11 +10562,11 @@
             const pizzas = state.CARDAPIO.filter(p => p.categoria !== 'bebidas');
             
             container.innerHTML = pizzas.map(p => `
-                <div class="cardapio-item">
+                <div class="cardapio-item${itemAtivo(p) ? '' : ' item-inativa'}">
                     ${p.imagem ? `<img src="${imagemSelo10Url(p.imagem)}" alt="" loading="lazy" onerror="this.style.display='none'" style="width:100%;height:110px;object-fit:cover;border-radius:8px;margin-bottom:6px;">` : ''}
                     <div class="cardapio-header">
                         <div>
-                            <div class="cardapio-title">${numPizza(p)}${p.nome}</div>
+                            <div class="cardapio-title">${numPizza(p)}${p.nome}${itemAtivo(p) ? '' : '<span class="selo-inativa">Desativada</span>'}</div>
                             <div class="cardapio-category">${p.categoria}</div>
                         </div>
                     </div>
@@ -10576,7 +10576,7 @@
                     </div>
                     <div class="cardapio-actions">
                         <button class="btn-cardapio btn-cardapio-edit" onclick="editPizza(${p.id})">Editar</button>
-                        <button class="btn-cardapio btn-cardapio-delete" onclick="deletePizza(${p.id})">Excluir</button>
+                        <button class="btn-cardapio ${itemAtivo(p) ? 'btn-cardapio-desativar' : 'btn-cardapio-ativar'}" onclick="togglePizzaAtiva(${p.id})">${itemAtivo(p) ? 'Desativar' : 'Ativar'}</button> <button class="btn-cardapio btn-cardapio-delete" onclick="deletePizza(${p.id})">Excluir</button>
                     </div>
                 </div>
             `).join('');
@@ -10643,7 +10643,7 @@
                     nome,
                     categoria,
                     preco,
-                    precoGrande,
+                    precoGrande, ativo: true,
                     descricao,
                     imagem
                 });
@@ -10696,7 +10696,7 @@
             showToast('Pizza removida');
         }
 
-        function closePizzaModal() {
+        function togglePizzaAtiva(id) { const p = state.CARDAPIO.find(x => x.id === id); if (!p) return; p.ativo = !itemAtivo(p); saveData(); renderCardapioList(); renderPizzas(); showToast(itemAtivo(p) ? 'Pizza ativada! Toque em "Publicar no Selo10" para voltar ao site.' : 'Pizza desativada! Toque em "Publicar no Selo10" para sumir do site.'); } function closePizzaModal() {
             document.getElementById('modalPizzaEdit').classList.remove('active');
             state.editingPizza = null;
         }
@@ -10706,13 +10706,13 @@
         // ==========================================
         function renderBebidasConfig() {
             const container = document.getElementById('bebidasConfigList');
-            const bebidas = state.CARDAPIO.filter(p => p.categoria === 'bebidas');
+            const bebidas = state.CARDAPIO.filter(p => p.categoria === 'bebidas' && itemAtivo(p));
             
             container.innerHTML = bebidas.map(b => `
-                <div class="bebida-item">
+                <div class="bebida-item${itemAtivo(b) ? '' : ' item-inativa'}">
                     ${b.imagem ? `<img src="${imagemSelo10Url(b.imagem)}" alt="" loading="lazy" onerror="this.style.display='none'" style="width:100%;height:110px;object-fit:cover;border-radius:8px;margin-bottom:6px;">` : ''}
                     <div class="bebida-header">
-                        <span class="bebida-title">${b.nome}</span>
+                        <span class="bebida-title">${b.nome}${itemAtivo(b) ? '' : '<span class="selo-inativa">Desativada</span>'}</span>
                         <span class="bebida-price">${formatMoney(b.preco)}</span>
                     </div>
                     <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 8px;">
@@ -10720,7 +10720,7 @@
                     </div>
                     <div class="bebida-actions">
                         <button class="btn-bebida btn-bebida-edit" onclick="editBebida(${b.id})">Editar</button>
-                        <button class="btn-bebida btn-bebida-delete" onclick="deleteBebida(${b.id})">Excluir</button>
+                        <button class="btn-bebida ${itemAtivo(b) ? 'btn-bebida-desativar' : 'btn-bebida-ativar'}" onclick="toggleBebidaAtiva(${b.id})">${itemAtivo(b) ? 'Desativar' : 'Ativar'}</button> <button class="btn-bebida btn-bebida-delete" onclick="deleteBebida(${b.id})">Excluir</button>
                     </div>
                 </div>
             `).join('');
@@ -10779,7 +10779,7 @@
                     nome,
                     categoria: 'bebidas',
                     preco,
-                    precoGrande: preco,
+                    precoGrande: preco, ativo: true,
                     descricao,
                     imagem
                 });
@@ -10804,7 +10804,7 @@
             showToast('Bebida removida');
         }
 
-        function closeBebidaModal() {
+        function toggleBebidaAtiva(id) { const b = state.CARDAPIO.find(x => x.id === id); if (!b) return; b.ativo = !itemAtivo(b); saveData(); renderBebidasConfig(); renderBebidas(); showToast(itemAtivo(b) ? 'Bebida ativada! Toque em "Publicar no Selo10" para voltar ao site.' : 'Bebida desativada! Toque em "Publicar no Selo10" para sumir do site.'); } function closeBebidaModal() {
             document.getElementById('modalBebidaEdit').classList.remove('active');
             state.editingBebida = null;
         }
@@ -11023,7 +11023,7 @@
         // ==========================================
         function openBebidasModal() {
             const grid = document.getElementById('modalBebidasGrid');
-            const bebidas = state.CARDAPIO.filter(p => p.categoria === 'bebidas');
+            const bebidas = state.CARDAPIO.filter(p => p.categoria === 'bebidas' && itemAtivo(p));
             
             grid.innerHTML = promoGuaranaCard('modal') + bebidas.map(b => `
                 <div class="cardapio-modal-item" onclick="addBebidaAndClose('${b.nome}', ${b.preco})">
