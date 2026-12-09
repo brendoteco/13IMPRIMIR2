@@ -69,6 +69,8 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            flex-wrap: wrap;
+            gap: 6px 8px;
             max-width: 100%;
         }
         
@@ -107,6 +109,21 @@
             display: flex;
             gap: 8px;
             align-items: center;
+            flex-wrap: wrap;
+            min-width: 0;
+        }
+        @media (max-width: 520px) {
+            .header { padding: 8px 10px; }
+            .logo h1 { font-size: 15px; }
+            .importar-pedido-btn { padding: 0 10px !important; }
+            #selo10SyncBadge, #firebaseBadge {
+                font-size: 10px !important;
+                height: 30px !important;
+                padding: 0 8px !important;
+                max-width: 46vw !important;
+                overflow: hidden !important;
+                text-overflow: ellipsis !important;
+            }
         }
         
         .btn-icon-header {
@@ -3912,19 +3929,14 @@
         </div>
     </header>
     <!-- INTEGRAÇÃO FIREBASE: alerta de pedido aguardando impressora -->
-    <div id="firebaseAlerta" style="display:none;position:sticky;top:0;z-index:900;align-items:center;gap:10px;justify-content:space-between;background:#C0392B;color:#fff;font-weight:700;font-size:14px;padding:10px 14px;">
-        <span id="firebaseAlertaTexto">⚠️ Pedido aguardando impressora</span>
-        <span style="display:flex;gap:8px;flex-shrink:0;">
-            <button onclick="tentarImprimirPendentesFirebase()" style="background:#fff;color:#C0392B;border:none;border-radius:8px;padding:8px 12px;font-weight:800;cursor:pointer;">🖨️ Tentar imprimir agora</button>
-            <button onclick="document.getElementById('firebaseAlerta').style.display='none'" style="background:transparent;color:#fff;border:1px solid #fff;border-radius:8px;padding:8px 10px;font-weight:800;cursor:pointer;">✕</button>
-        </span>
-    </div>
+    
 
     <!-- Banner Fixo/dia + CMV: fixo abaixo do cabeçalho, acompanha a rolagem -->
     <div id="fixo-banner-sticky" style="display:none;"></div>
 
     <!-- Main Content -->
     <main class="main-content">
+        <div id="firebaseAlerta" style="display:none;position:sticky;top:calc(65px + var(--fixo-bar-h, 0px));z-index:950;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap;background:#C0392B;color:#fff;font-weight:700;font-size:14px;padding:10px 14px;margin-bottom:12px;"><span id="firebaseAlertaTexto" style="min-width:0;flex:1 1 auto;">⚠️ Pedido aguardando impressora</span> <span style="display:flex;gap:8px;flex-shrink:0;"><button onclick="tentarImprimirPendentesFirebase()" style="background:#fff;color:#C0392B;border:none;border-radius:8px;padding:8px 12px;font-weight:800;cursor:pointer;">🖨️ Tentar imprimir agora</button> <button onclick="document.getElementById('firebaseAlerta').style.display='none'" style="background:transparent;color:#fff;border:1px solid #fff;border-radius:8px;padding:8px 10px;font-weight:800;cursor:pointer;">✕</button></span></div>
 
         <!-- DASHBOARD SECTION -->
         <section class="section active" id="section-dashboard">
@@ -12638,7 +12650,7 @@
             const extraHeader = Math.max(0, hH - 65); // o conteúdo já reserva 65px
             document.documentElement.style.setProperty(
                 '--fixo-bar-h',
-                (visivel ? bar.offsetHeight + 6 + extraHeader : 0) + 'px'
+                ((visivel ? bar.offsetHeight + 6 : 0) + extraHeader) + 'px'
             );
         }
         window.addEventListener('resize', ajustarFixoBarAltura);
