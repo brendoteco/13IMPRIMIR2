@@ -10706,7 +10706,7 @@
         // ==========================================
         function renderBebidasConfig() {
             const container = document.getElementById('bebidasConfigList');
-            const bebidas = state.CARDAPIO.filter(p => p.categoria === 'bebidas' && itemAtivo(p));
+            const bebidas = state.CARDAPIO.filter(p => p.categoria === 'bebidas');
             
             container.innerHTML = bebidas.map(b => `
                 <div class="bebida-item${itemAtivo(b) ? '' : ' item-inativa'}">
