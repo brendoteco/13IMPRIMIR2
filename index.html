@@ -8630,7 +8630,16 @@
         function desmarcarTaxaExcluida(area) {
             if (!area) return;
             try { var m = carregarTaxasExcluidas(); var k = String(area).toLowerCase().trim(); if (m[k]) { delete m[k]; localStorage.setItem(TAXAS_EXCLUIDAS_KEY, JSON.stringify(m)); } } catch(e){}
+        }        // Excluir todos os relatórios salvos.
+        function deleteAllSavedReports() {
+            var lista = JSON.parse(localStorage.getItem('pizzaria_reports') || '[]');
+            if (lista.length === 0) return;
+            if (!confirm('Excluir todos os ' + lista.length + ' relatórios salvos?')) return;
+            localStorage.setItem('pizzaria_reports', JSON.stringify([]));
+            renderSavedReports();
+            showToast('Relatórios excluídos');
         }
+
 
 
 
@@ -9977,7 +9986,7 @@
                 return;
             }
 
-            container.innerHTML = savedReports.slice(0, 10).map((r, i) => `
+            container.innerHTML = '<div style="text-align: right; margin-bottom: 10px;"><button class="btn-action-sm btn-delete" style="width: auto; height: auto; padding: 8px 12px;" onclick="deleteAllSavedReports()"><i class="fas fa-trash"></i> Excluir todos</button></div>' + savedReports.slice(0, 10).map((r, i) => `
                 <div class="report-details" style="margin-bottom: 10px; cursor: pointer;" onclick="loadReport(${i})">
                     <div class="report-item">
                         <span class="label">${new Date(r.timestamp).toLocaleDateString('pt-BR')}</span>
