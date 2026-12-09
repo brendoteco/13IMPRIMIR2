@@ -5892,16 +5892,15 @@
             const promessaSyncSelo10 = sincronizarCardapioSelo10();
             sincronizarConfigSelo10();
             processarPedidoNaUrl(promessaSyncSelo10);
-            // INTEGRAÇÃO FIREBASE + TELA DE BLOQUEIO: o ouvinte de pedidos
-            // só começa depois do desbloqueio. Se a aba já foi desbloqueada
-            // (sessionStorage), entra direto; senão, mostra a tela de senha.
-            // Pedidos que chegarem bloqueados são impressos ao desbloquear.
+            // INTEGRAÇÃO FIREBASE: o ouvinte de pedidos começa ao abrir
+            // a página, mesmo na tela de bloqueio — o pedido chega e
+            // imprime sozinho sem precisar desbloquear. A senha continua
+            // protegendo a tela do PDV (cardápio, ajustes e comandas).
+            iniciarFirebasePDV();
             if (pdvEstaBloqueado()) {
                 mostrarTelaBloqueio();
-                atualizarBadgeFirebase('bloqueado');
             } else {
                 esconderTelaBloqueio();
-                iniciarFirebasePDV();
             }
         });
 
@@ -7020,9 +7019,8 @@
             if (input) input.value = '';
             if (erro) erro.style.display = 'none';
             esconderTelaBloqueio();
-            // O ouvinte do Firebase só começa DEPOIS do desbloqueio:
-            // pedidos que chegaram enquanto estava bloqueado são pegos
-            // pelo child_added ao iniciar a escuta.
+            // O ouvinte do Firebase já começa ao abrir a página (mesmo
+            // bloqueado); aqui é só garantia, sem duplicar a escuta.
             iniciarFirebasePDV();
         }
 
