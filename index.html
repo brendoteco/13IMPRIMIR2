@@ -6622,6 +6622,7 @@
                 total: payload.total,
                 payment: pagamentoSelo10ParaPDV(payload.pagamento),
                 taxa: payload.taxa || 0,
+                quadra: (typeof payload.quadra === 'string' && payload.quadra) ? payload.quadra : null,
                 endereco: (payload.cliente && payload.cliente.endereco) ? ('Endereço: ' + payload.cliente.endereco) : null,
                 telefone: (payload.cliente && payload.cliente.telefone) ? payload.cliente.telefone : null,
                 nome: (payload.cliente && payload.cliente.nome) ? payload.cliente.nome : null,
@@ -6803,6 +6804,7 @@
                 total: (typeof pedido.total === 'number') ? pedido.total : 0,
                 pagamento: pedido.pagamento || 'dinheiro',
                 taxa: pedido.taxa || 0,
+                quadra: pedido.quadra || '',
                 obs: pedido.obs || '',
                 cliente: pedido.cliente || { nome: '', telefone: '', endereco: pedido.endereco || '' },
                 id: pedido.id || ''
@@ -6818,6 +6820,7 @@
                 total: payload.total,
                 payment: pagamentoSelo10ParaPDV(payload.pagamento),
                 taxa: payload.taxa || 0,
+                quadra: (typeof payload.quadra === 'string' && payload.quadra) ? payload.quadra : null,
                 endereco: (payload.cliente && payload.cliente.endereco) ? ('Endereço: ' + payload.cliente.endereco) : null,
                 telefone: (payload.cliente && payload.cliente.telefone) ? payload.cliente.telefone : null,
                 nome: (payload.cliente && payload.cliente.nome) ? payload.cliente.nome : null,
@@ -7764,7 +7767,7 @@
             content += `TOTAL DO PEDIDO: ${formatMoney(state.pedidoEmAndamento.total)}`;
             
             if (state.pedidoEmAndamento.taxa > 0) {
-                content += `\n(Taxa entrega: R$ ${state.pedidoEmAndamento.taxa},00)`;
+                content += `\n(Taxa entrega${state.pedidoEmAndamento.quadra ? ' ' + state.pedidoEmAndamento.quadra : ''}: R$ ${state.pedidoEmAndamento.taxa},00)`;
             }
             
             if (state.pedidoEmAndamento.endereco) {
@@ -7796,6 +7799,7 @@
                 conteudo: generatePedidoContent(),
                 total: state.pedidoEmAndamento.total,
                 taxa: state.pedidoEmAndamento.taxa,
+                quadra: state.pedidoEmAndamento.quadra || null,
                 payment: state.pedidoEmAndamento.payment,
                 timestamp: new Date().toISOString(),
                 endereco: state.pedidoEmAndamento.endereco,
@@ -7856,6 +7860,7 @@
                 conteudo: generatePedidoContent(),
                 total: state.pedidoEmAndamento.total,
                 taxa: state.pedidoEmAndamento.taxa,
+                quadra: state.pedidoEmAndamento.quadra || null,
                 payment: state.pedidoEmAndamento.payment,
                 timestamp: new Date().toISOString(),
                 printed: false,
@@ -7997,6 +8002,7 @@
                 total: (typeof payload.tot === 'number') ? payload.tot : itensPDV.reduce((s, i) => s + (i.preco || 0), 0),
                 payment: payload.pag || 'dinheiro',
                 taxa: (typeof payload.tx === 'number') ? payload.tx : 0,
+                quadra: (typeof payload.qd === 'string' && payload.qd) ? payload.qd : null,
                 endereco: enderecoTexto,
                 telefone: (typeof payload.tl === 'string' && payload.tl) ? payload.tl : null,
                 nome: (typeof payload.nm === 'string' && payload.nm) ? payload.nm : null,
@@ -8150,7 +8156,7 @@
                     <div class="comanda-content">${escapeHtml(c.conteudo)}</div>
                     <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 8px;">
                         <i class="fas fa-${getPaymentIcon(c.payment)}"></i> ${getPaymentLabel(c.payment)} 
-                        ${c.taxa > 0 ? '| Taxa: R$ ' + c.taxa + ',00' : ''}
+                        ${c.taxa > 0 ? '| Taxa' + (c.quadra ? ' ' + c.quadra : '') + ': R$ ' + c.taxa + ',00' : ''}
                     </div>
                     <div class="comanda-footer">
                         <span class="comanda-total">${formatMoney(c.total)}</span>
@@ -9573,7 +9579,7 @@
                 r += '\x1D\x21\x00'; // Normal
                 
                 if (comanda.taxa > 0) {
-                    r += `(Taxa entrega: R$ ${comanda.taxa},00)\n`;
+                    r += `(Taxa entrega${comanda.quadra ? ' ' + comanda.quadra : ''}: R$ ${comanda.taxa},00)\n`;
                 }
                 
                 r += '\n';
@@ -10257,7 +10263,7 @@
                     <div class="order-content">${escapeHtml(p.conteudo)}</div>
                     <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 8px;">
                         <i class="fas fa-${getPaymentIcon(p.payment)}"></i> ${getPaymentLabel(p.payment)}
-                        ${p.taxa > 0 ? `| Taxa: R$ ${p.taxa},00` : ''}
+                        ${p.taxa > 0 ? `| Taxa${p.quadra ? ' ' + p.quadra : ''}: R$ ${p.taxa},00` : ''}
                     </div>
                     <div class="order-footer">
                         <span class="order-total">${formatMoney(p.total)}</span>
