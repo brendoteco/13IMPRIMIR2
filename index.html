@@ -4574,6 +4574,7 @@
                 <button class="tab" onclick="showCustosTab('fichas')">Fichas de Pizza</button>
                 <button class="tab" onclick="showCustosTab('consumo')">📦 Consumo</button>
                 <button class="tab" onclick="showCustosTab('meta')">🎯 Meta de Lucro</button>
+                <button class="tab" onclick="showCustosTab('historico')">📅 Histórico</button>
             </div>
 
             <!-- Tab Custos Fixos -->
@@ -4737,6 +4738,22 @@
                         <i class="fas fa-check-double"></i> Aplicar preço ideal em todas (Grande)
                     </button>
                     <p style="font-size:10px;color:var(--text-muted);margin-top:6px;">O preço ideal é calculado para a pizza <b>Grande</b> (mesma base do painel Custo &amp; Lucro). Ao aplicar, o cardápio é atualizado.</p>
+                </div>
+            </div>
+
+            <!-- Tab Histórico de vendas -->
+            <div class="tab-content" id="custosTab-historico">
+                <div class="settings-section">
+                    <div class="settings-title"><i class="fas fa-receipt" style="color:var(--primary);margin-right:8px;"></i>Histórico de vendas — todos os celulares</div>
+                    <p style="color:var(--text-muted);font-size:11px;margin-bottom:12px;">
+                        Vendas do dia escolhido, de todos os celulares: pedidos online (Selo10) e de balcão. As vendas de balcão entram aqui assim que o celular que vendeu sincroniza. Toque na lixeira para apagar uma venda de teste.
+                    </p>
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
+                        <input type="date" class="input-field" id="histVendasData" style="flex:1;min-width:150px;" onchange="carregarHistoricoVendas()">
+                        <button class="btn-primary" onclick="carregarHistoricoVendas()" style="padding:10px 16px;"><i class="fas fa-sync-alt"></i> Atualizar</button>
+                    </div>
+                    <div id="histVendasResumo" style="background:var(--surface-light);border-radius:var(--radius-sm);padding:12px;margin-bottom:12px;"></div>
+                    <div id="histVendasLista"></div>
                 </div>
             </div>
 
@@ -5897,6 +5914,10 @@
             // imprime sozinho sem precisar desbloquear. A senha continua
             // protegendo a tela do PDV (cardápio, ajustes e comandas).
             iniciarFirebasePDV();
+            // HISTÓRICO DE VENDAS: envia as vendas de balcão antigas que ainda
+            // não foram sincronizadas (backfill, uma vez por comanda) e apaga
+            // daqui as que foram apagadas no histórico em outro celular.
+            try { sincronizarVendasAntigas(); } catch (e) {}
             if (pdvEstaBloqueado()) {
                 mostrarTelaBloqueio();
             } else {
@@ -6942,6 +6963,208 @@
             }
         }
 
+        // ==========================================
+        // HISTÓRICO DE VENDAS — SINCRONIZAÇÃO DE BALCÃO
+        // As vendas de balcão vão para o Firebase (nó `vendas`) para
+        // que qualquer celular veja o histórico do dia. Os pedidos
+        // online já estão em `pedidos` e NÃO entram aqui (senão
+        // contariam duas vezes). A gravação é idempotente (mesma chave
+        // = mesmo registro) e nunca trava a finalização da comanda.
+        // ==========================================
+        var VENDAS_BALCAO_NODE = 'vendas';
+        var VENDAS_SINCRONIZADAS_KEY = 'pp_vendas_sincronizadas'; // {comandaId: 1}
+        var VENDAS_PENDENTES_KEY = 'pp_vendas_pendentes';         // [registro, ...]
+        var VENDAS_DEVICE_KEY = 'pp_device_id';
+
+        function obterAparelhoIdPDV() {
+            try {
+                var id = localStorage.getItem(VENDAS_DEVICE_KEY);
+                if (!id) {
+                    id = 'C' + Math.random().toString(36).slice(2, 8).toUpperCase();
+                    localStorage.setItem(VENDAS_DEVICE_KEY, id);
+                }
+                return id;
+            } catch (e) { return 'C??????'; }
+        }
+
+        // Dia local YYYY-MM-DD no fuso de Brasília (os `data` são ISO em UTC).
+        function diaBrasiliaDeData(isoOuDate) {
+            try {
+                var d = (isoOuDate instanceof Date) ? isoOuDate : new Date(isoOuDate);
+                if (isNaN(d.getTime())) return '';
+                return d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+            } catch (e) { return ''; }
+        }
+
+        function horaBrasiliaDeData(isoOuDate) {
+            try {
+                return new Date(isoOuDate).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+            } catch (e) { return ''; }
+        }
+
+        function carregarVendasSincronizadas() {
+            try { return JSON.parse(localStorage.getItem(VENDAS_SINCRONIZADAS_KEY) || '{}') || {}; } catch (e) { return {}; }
+        }
+        function salvarVendasSincronizadas(mapa) {
+            try { localStorage.setItem(VENDAS_SINCRONIZADAS_KEY, JSON.stringify(mapa || {})); } catch (e) {}
+        }
+        function marcarVendaSincronizada(comandaId) {
+            var m = carregarVendasSincronizadas(); m[String(comandaId)] = 1; salvarVendasSincronizadas(m);
+        }
+        function carregarVendasPendentes() {
+            try { var l = JSON.parse(localStorage.getItem(VENDAS_PENDENTES_KEY) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; }
+        }
+        function salvarVendasPendentes(lista) {
+            try { localStorage.setItem(VENDAS_PENDENTES_KEY, JSON.stringify(lista || [])); } catch (e) {}
+        }
+
+        function nomeItemComanda(item) {
+            if (!item) return 'Item';
+            if (item.tipo === 'pizza') {
+                var sabores = (item.sabores || []).filter(function(s){ return s && String(s).trim(); });
+                if (sabores.length) return 'Pizza ' + (item.tamanho || '') + ': ' + sabores.join(' / ');
+                if (item.nome) return 'Pizza ' + item.nome + (item.tamanho ? ' (' + item.tamanho + ')' : '');
+                return 'Pizza ' + (item.tamanho || '');
+            }
+            if (item.tipo === 'bebida') return item.nome || 'Bebida';
+            if (item.tipo === 'avulso') return 'Item avulso' + (item.preco ? ' (' + formatMoney(item.preco) + ')' : '');
+            return item.nome || 'Item';
+        }
+
+        function resumirItensComanda(itens) {
+            var mapa = {};
+            (itens || []).forEach(function(it) {
+                var nome = nomeItemComanda(it);
+                if (!mapa[nome]) mapa[nome] = { nome: nome, qtd: 0 };
+                mapa[nome].qtd += 1;
+            });
+            return Object.keys(mapa).map(function(k){ return mapa[k]; });
+        }
+
+        function montarRegistroVendaBalcao(comanda) {
+            return {
+                id: comanda.id,
+                aparelho: obterAparelhoIdPDV(),
+                dia: diaBrasiliaDeData(comanda.timestamp),
+                data: comanda.timestamp,
+                numero: comanda.numero,
+                total: (typeof comanda.total === 'number') ? comanda.total : 0,
+                pagamento: comanda.payment || 'dinheiro',
+                cliente: comanda.nome || '',
+                itens: resumirItensComanda(comanda.itens),
+                origem: 'balcao'
+            };
+        }
+
+        // Chave à prova de colisão entre dois celulares: o id é Date.now()
+        // e dois aparelhos podem gerar o mesmo milissegundo — o aparelho
+        // desempatia. O .set() na mesma chave sobrescreve: idempotente.
+        function chaveVendaBalcao(registro) {
+            return String(registro.id) + '_' + String(registro.aparelho);
+        }
+
+        function gravarVendaBalcaoFirebase(registro) {
+            var db = firebaseAppPDV();
+            if (!db) return Promise.reject(new Error('Firebase indisponível'));
+            return db.ref(VENDAS_BALCAO_NODE + '/' + chaveVendaBalcao(registro)).set(registro);
+        }
+
+        function guardarVendaPendente(registro) {
+            var pend = carregarVendasPendentes();
+            if (!pend.some(function(r){ return String(r.id) === String(registro.id); })) pend.push(registro);
+            salvarVendasPendentes(pend);
+        }
+
+        function sincronizarVendaBalcao(comanda) {
+            try {
+                if (!comanda || comanda.pedidoSelo10Id) return; // online: já está em `pedidos`
+                var registro = montarRegistroVendaBalcao(comanda);
+                tentarEnviarVendasPendentes();
+                gravarVendaBalcaoFirebase(registro).then(function() {
+                    marcarVendaSincronizada(comanda.id);
+                }).catch(function() {
+                    guardarVendaPendente(registro);
+                });
+            } catch (e) { console.warn('[Vendas] Falha ao sincronizar venda de balcão:', e); }
+        }
+
+        function tentarEnviarVendasPendentes() {
+            try {
+                var pend = carregarVendasPendentes();
+                if (!pend.length) return;
+                pend.forEach(function(registro) {
+                    gravarVendaBalcaoFirebase(registro).then(function() {
+                        marcarVendaSincronizada(registro.id);
+                        var atual = carregarVendasPendentes().filter(function(r){ return String(r.id) !== String(registro.id); });
+                        salvarVendasPendentes(atual);
+                    }).catch(function() { /* continua pendente */ });
+                });
+            } catch (e) { console.warn('[Vendas] Falha ao tentar pendentes:', e); }
+        }
+
+        // Backfill (uma vez por comanda): envia as vendas de balcão antigas
+        // que ainda não foram sincronizadas. Antes de enviar, confere no
+        // Firebase se alguma comanda já sincronizada sumiu de lá (foi apagada
+        // no histórico em outro celular) e apaga a comanda local também,
+        // para o total cair nos dois celulares e no Financeiro local.
+        function sincronizarVendasAntigas() {
+            try {
+                tentarEnviarVendasPendentes();
+                var aposOrfaos = function() {
+                    var sincronizadas = carregarVendasSincronizadas();
+                    var faltando = (state.comandas || []).filter(function(c) {
+                        return c && !c.pedidoSelo10Id && !sincronizadas[String(c.id)];
+                    });
+                    if (!faltando.length) return;
+                    var i = 0, lote = 20;
+                    var enviarLote = function() {
+                        var parte = faltando.slice(i, i + lote);
+                        i += lote;
+                        parte.forEach(function(comanda) {
+                            var registro = montarRegistroVendaBalcao(comanda);
+                            gravarVendaBalcaoFirebase(registro).then(function() {
+                                marcarVendaSincronizada(comanda.id);
+                            }).catch(function() {
+                                guardarVendaPendente(registro);
+                            });
+                        });
+                        if (i < faltando.length) setTimeout(enviarLote, 300);
+                    };
+                    enviarLote();
+                };
+                var db = null;
+                try { db = firebaseAppPDV(); } catch (e) { db = null; }
+                if (!db) { aposOrfaos(); return; }
+                db.ref(VENDAS_BALCAO_NODE).once('value').then(function(snap) {
+                    try {
+                        var no = snap.val() || {};
+                        var sincronizadas = carregarVendasSincronizadas();
+                        var mudou = false;
+                        (state.comandas || []).forEach(function(c) {
+                            if (!c || c.pedidoSelo10Id) return;
+                            if (!sincronizadas[String(c.id)]) return;
+                            var chave = String(c.id) + '_' + obterAparelhoIdPDV();
+                            if (!no[chave]) {
+                                state.comandas = state.comandas.filter(function(x){ return String(x.id) !== String(c.id); });
+                                delete sincronizadas[String(c.id)];
+                                mudou = true;
+                            }
+                        });
+                        if (mudou) {
+                            salvarVendasSincronizadas(sincronizadas);
+                            var pend = carregarVendasPendentes().filter(function(r) {
+                                return (state.comandas || []).some(function(c){ return String(c.id) === String(r.id); });
+                            });
+                            salvarVendasPendentes(pend);
+                            saveData(); updateComandaList();
+                            try { atualizarDashCustos(); } catch (e) {}
+                        }
+                    } catch (e) { console.warn('[Vendas] Falha ao conferir órfãs:', e); }
+                    aposOrfaos();
+                }).catch(function() { aposOrfaos(); });
+            } catch (e) { console.warn('[Vendas] Falha no backfill:', e); }
+        }
+
         // --- Tela de bloqueio ---
         var PDV_DESBLOQUEIO_KEY = 'pp_pdv_desbloqueado_v1';
 
@@ -7901,6 +8124,9 @@
             
             resetObsRapidas();
             saveData();
+            // HISTÓRICO DE VENDAS: sincroniza a venda de balcão com o Firebase
+            // (pedidos online são ignorados aqui — já estão em `pedidos`).
+            try { sincronizarVendaBalcao(comanda); } catch (e) {}
             updateComandaList();
             updatePedidoEmAndamentoUI();
             
@@ -11626,6 +11852,7 @@
             if (tab === 'fichas') renderFichas();
             if (tab === 'consumo') renderConsumoIngredientes();
             if (tab === 'meta') metaLucroInit();
+            if (tab === 'historico') carregarHistoricoVendas();
         }
 
         // ---- Custos Fixos ----
@@ -12886,6 +13113,185 @@
                 }
                 if (!det) det = '<div style="font-size:11px;color:var(--text-muted);">Cadastre custos fixos e fichas técnicas para ver o detalhamento.</div>';
                 detalhe.innerHTML = det;
+            }
+        }
+
+        // ==========================================
+        // HISTÓRICO DE VENDAS POR DIA (todos os celulares)
+        // Lê `pedidos` (online) e `vendas` (balcão) no Firebase.
+        // Cancelados não aparecem (nem na lista, nem nos totais).
+        // ==========================================
+        var historicoVendasAtual = []; // linhas do dia exibido (para apagar)
+
+        function dataHojeBrasilia() {
+            return diaBrasiliaDeData(new Date());
+        }
+
+        function pagamentoLabel(pag) {
+            var mapa = { dinheiro: 'Dinheiro', pix: 'Pix', cartao: 'Cartão', credito: 'Cartão', debito: 'Cartão' };
+            return mapa[String(pag || '').toLowerCase()] || (pag ? String(pag) : 'Dinheiro');
+        }
+
+        function resumoItensLista(itens) {
+            if (!Array.isArray(itens) || !itens.length) return '';
+            return itens.map(function(it) {
+                var qtd = (typeof it.qtd === 'number' && it.qtd > 0) ? it.qtd : 1;
+                return qtd + 'x ' + (it.nome || '');
+            }).join(', ');
+        }
+
+        function carregarHistoricoVendas() {
+            var input = document.getElementById('histVendasData');
+            var listaEl = document.getElementById('histVendasLista');
+            var resumoEl = document.getElementById('histVendasResumo');
+            if (!input) return;
+            if (!input.value) input.value = dataHojeBrasilia();
+            var dia = input.value;
+            if (listaEl) listaEl.innerHTML = '<div class="empty-state" style="padding:20px 0;"><p style="color:var(--text-muted);font-size:12px;">Carregando vendas do dia...</p></div>';
+            if (resumoEl) resumoEl.innerHTML = '';
+            var db = null;
+            try { db = firebaseAppPDV(); } catch (e) { db = null; }
+            if (!db) {
+                if (listaEl) listaEl.innerHTML = '<div class="empty-state" style="padding:20px 0;"><p style="color:var(--danger);font-size:12px;">Sem conexão com o Firebase agora — tente de novo em instantes.</p></div>';
+                return;
+            }
+            Promise.all([
+                db.ref('pedidos').once('value').then(function(s){ return s.val() || {}; }),
+                db.ref(VENDAS_BALCAO_NODE).once('value').then(function(s){ return s.val() || {}; })
+            ]).then(function(resultados) {
+                var pedidos = resultados[0];
+                var vendasBalcao = resultados[1];
+                var linhas = [];
+                var vistosOnline = {};
+                Object.keys(pedidos).forEach(function(pushId) {
+                    var p = pedidos[pushId];
+                    if (!p || p.origem !== 'selo10') return;
+                    if (p.status === 'cancelado') return; // cancelado não aparece
+                    if (!p.id || vistosOnline[p.id]) return; // mesma venda gravada 2x: conta uma só
+                    vistosOnline[p.id] = true;
+                    if (diaBrasiliaDeData(p.data) !== dia) return;
+                    linhas.push({
+                        origem: 'online',
+                        pushId: pushId,
+                        pedidoId: p.id,
+                        hora: horaBrasiliaDeData(p.data),
+                        cliente: (p.cliente && p.cliente.nome) || '',
+                        itens: resumoItensLista(p.itens),
+                        total: (typeof p.total === 'number') ? p.total : 0,
+                        pagamento: pagamentoLabel(p.pagamento)
+                    });
+                });
+                Object.keys(vendasBalcao).forEach(function(chave) {
+                    var v = vendasBalcao[chave];
+                    if (!v || v.dia !== dia) return;
+                    linhas.push({
+                        origem: 'balcao',
+                        chave: chave,
+                        comandaId: v.id,
+                        numero: v.numero,
+                        hora: horaBrasiliaDeData(v.data),
+                        cliente: v.cliente || '',
+                        itens: resumoItensLista(v.itens),
+                        total: (typeof v.total === 'number') ? v.total : 0,
+                        pagamento: pagamentoLabel(v.pagamento)
+                    });
+                });
+                linhas.sort(function(a, b) { return String(a.hora || '').localeCompare(String(b.hora || '')); });
+                historicoVendasAtual = linhas;
+                renderHistoricoVendas(linhas, resumoEl, listaEl);
+            }).catch(function(e) {
+                console.warn('[Histórico] Falha ao carregar vendas:', e);
+                if (listaEl) listaEl.innerHTML = '<div class="empty-state" style="padding:20px 0;"><p style="color:var(--danger);font-size:12px;">Não consegui carregar as vendas — confira a internet e toque em Atualizar.</p></div>';
+            });
+        }
+
+        function renderHistoricoVendas(linhas, resumoEl, listaEl) {
+            var online = linhas.filter(function(l){ return l.origem === 'online'; });
+            var balcao = linhas.filter(function(l){ return l.origem === 'balcao'; });
+            var soma = function(arr){ return arr.reduce(function(s, l){ return s + (l.total || 0); }, 0); };
+            if (resumoEl) {
+                resumoEl.innerHTML =
+                    '<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;"><span>Total vendido:</span><b>' + formatMoney(soma(linhas)) + '</b></div>' +
+                    '<div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);"><span>Pedidos:</span><span>' + linhas.length + '</span></div>' +
+                    '<div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);"><span>Online:</span><span>' + online.length + ' pedido(s) — ' + formatMoney(soma(online)) + '</span></div>' +
+                    '<div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);"><span>Balcão:</span><span>' + balcao.length + ' pedido(s) — ' + formatMoney(soma(balcao)) + '</span></div>';
+            }
+            if (!listaEl) return;
+            if (!linhas.length) {
+                listaEl.innerHTML = '<div class="empty-state" style="padding:30px 0;"><p style="color:var(--text-muted);font-size:12px;">Nenhuma venda neste dia.</p></div>';
+                return;
+            }
+            listaEl.innerHTML = linhas.map(function(l, idx) {
+                var selo = l.origem === 'online'
+                    ? '<span style="background:rgba(52,152,219,0.15);color:#3498DB;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700;">Online</span>'
+                    : '<span style="background:rgba(39,174,96,0.15);color:#27AE60;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700;">Balcão</span>';
+                var titulo = (l.numero ? '#' + String(l.numero).padStart(3, '0') + ' • ' : '') + (l.hora || '');
+                return '<div style="background:var(--surface-light);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:8px;">' +
+                    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b style="font-size:13px;">' + escapeHtml(titulo) + '</b><span style="display:flex;gap:6px;align-items:center;">' + selo +
+                    '<button onclick="pedirExcluirVendaHistorico(' + idx + ')" title="Apagar venda" style="background:none;border:none;color:var(--danger);font-size:15px;cursor:pointer;padding:2px 4px;">🗑️</button></span></div>' +
+                    (l.cliente ? '<div style="font-size:12px;margin-top:4px;">' + escapeHtml(l.cliente) + '</div>' : '') +
+                    (l.itens ? '<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">' + escapeHtml(l.itens) + '</div>' : '') +
+                    '<div style="display:flex;justify-content:space-between;font-size:12px;margin-top:6px;"><span>' + escapeHtml(l.pagamento) + '</span><b>' + formatMoney(l.total) + '</b></div>' +
+                    '</div>';
+            }).join('');
+        }
+
+        // ---- Apagar venda do histórico (com confirmação do próprio site) ----
+        function pedirExcluirVendaHistorico(indice) {
+            var linha = (historicoVendasAtual || [])[indice];
+            if (!linha) return;
+            var rotulo = linha.origem === 'online'
+                ? 'o pedido online' + (linha.hora ? ' das ' + linha.hora : '') + (linha.cliente ? ' de ' + linha.cliente : '')
+                : 'a comanda #' + String(linha.numero || '').padStart(3, '0');
+            showConfirm('Excluir venda?', 'Apagar ' + rotulo + ' (' + formatMoney(linha.total) + ')? Esta ação não pode ser desfeita.', function() {
+                excluirVendaHistorico(indice);
+            });
+        }
+
+        function removerComandaLocalPorId(comandaId) {
+            if (comandaId === undefined || comandaId === null) return;
+            var antes = (state.comandas || []).length;
+            state.comandas = (state.comandas || []).filter(function(c){ return String(c.id) !== String(comandaId); });
+            if (state.comandas.length !== antes) {
+                saveData(); updateComandaList();
+                try { atualizarDashCustos(); } catch (e) {}
+            }
+            try {
+                var m = carregarVendasSincronizadas(); delete m[String(comandaId)]; salvarVendasSincronizadas(m);
+                var pend = carregarVendasPendentes().filter(function(r){ return String(r.id) !== String(comandaId); });
+                salvarVendasPendentes(pend);
+            } catch (e) {}
+        }
+
+        function excluirVendaHistorico(indice) {
+            var linha = (historicoVendasAtual || [])[indice];
+            if (!linha) return;
+            var db = null;
+            try { db = firebaseAppPDV(); } catch (e) { db = null; }
+            if (!db) { showToast('Sem conexão com o Firebase agora — tente de novo em instantes.', 'error'); return; }
+            if (linha.origem === 'balcao') {
+                // Balcão: apaga o registro no Firebase E a comanda local.
+                db.ref(VENDAS_BALCAO_NODE + '/' + linha.chave).remove().then(function() {
+                    removerComandaLocalPorId(linha.comandaId);
+                    showToast('Venda de balcão apagada.');
+                    carregarHistoricoVendas();
+                }).catch(function(e) {
+                    console.warn('[Histórico] Falha ao apagar venda de balcão:', e);
+                    showToast('Não consegui apagar — confira a internet e tente de novo.', 'error');
+                });
+            } else {
+                // Online: NÃO remove o registro — marca cancelado (o PDV não
+                // cria comanda para ele depois e some do histórico).
+                db.ref('pedidos/' + linha.pushId).update({ status: 'cancelado', canceladoEm: new Date().toISOString() }).then(function() {
+                    if (linha.pedidoId) { try { marcarPedidoCanceladoLocal(linha.pedidoId); } catch (e) {} }
+                    var comanda = (state.comandas || []).find(function(c){ return c.pedidoSelo10Id === linha.pedidoId; });
+                    if (comanda) removerComandaLocalPorId(comanda.id);
+                    showToast('Pedido online cancelado.');
+                    carregarHistoricoVendas();
+                }).catch(function(e) {
+                    console.warn('[Histórico] Falha ao cancelar pedido online:', e);
+                    showToast('Não consegui cancelar — confira a internet e tente de novo.', 'error');
+                });
             }
         }
 
