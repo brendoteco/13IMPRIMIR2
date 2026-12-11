@@ -197,9 +197,44 @@
             cursor: pointer;
         }
         
-        .nav-item i {
-            font-size: 20px;
+        .nav-item {
+            min-width: 0;
+            font-size: 9px;
         }
+
+        .nav-item i {
+            font-size: 18px;
+        }
+
+        /* Contatos de clientes (nuvem) */
+        .contato-card {
+            background: var(--surface-light);
+            border-radius: var(--radius-sm);
+            padding: 12px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .contato-info { flex: 1; min-width: 0; }
+        .contato-nome { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+        .contato-numero { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+        .contato-meta { font-size: 12px; margin-top: 5px; display: flex; flex-wrap: wrap; gap: 5px 10px; }
+        .contato-pizzas { color: var(--accent); font-weight: 700; }
+        .contato-whatsapp {
+            flex: 0 0 auto;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #25D366;
+            color: #fff;
+            text-decoration: none;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 10px 12px;
+            border-radius: 999px;
+        }
+        .contato-whatsapp i { font-size: 17px; }
         
         .nav-item.active {
             color: var(--primary);
@@ -5227,6 +5262,27 @@
             </div>
         </section>
 
+
+        <!-- CONTATOS SECTION -->
+        <section class="section" id="section-contatos">
+            <div class="settings-section">
+                <div class="settings-title"><i class="fas fa-users" style="color:var(--primary);margin-right:8px;"></i>👥 Contatos</div>
+                <p style="color:var(--text-muted);font-size:12px;margin-bottom:12px;">
+                    Clientes que pediram pelo Selo10, guardados na nuvem. O total de pizzas aparece só aqui, no PDV.
+                </p>
+                <div class="input-group">
+                    <label>Buscar por nome ou número</label>
+                    <input type="search" class="input-field" id="contatosBusca" placeholder="Digite o nome ou o WhatsApp" oninput="renderContatosPDV()">
+                </div>
+                <div id="contatosResumo" style="font-size:12px;color:var(--text-muted);margin:10px 0;"></div>
+                <div id="contatosLista">
+                    <div class="empty-state" style="padding:24px 0;">
+                        <p style="color:var(--text-muted);font-size:12px;">Carregando contatos...</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
     </main>
 
     <!-- Bottom Navigation -->
@@ -5238,6 +5294,10 @@
         <button class="nav-item" onclick="showSection('pedidos')" id="nav-pedidos">
             <i class="fas fa-list-alt"></i>
             <span>Pedidos</span>
+        </button>
+        <button class="nav-item" onclick="showSection('contatos')" id="nav-contatos">
+            <i class="fas fa-users"></i>
+            <span>Contatos</span>
         </button>
         <button class="nav-item" onclick="showSection('custos')" id="nav-custos">
             <i class="fas fa-coins"></i>
@@ -5794,7 +5854,8 @@
                 nome: null,
                 borda: null,
                 valorRecebido: 0,
-                clienteNovo: false
+                clienteNovo: false,
+                clienteSelo: ''
             },
             finance: {
                 funcionario: 0,
@@ -6653,7 +6714,8 @@
                 nome: (payload.cliente && payload.cliente.nome) ? payload.cliente.nome : null,
                 borda: null,
                 valorRecebido: (typeof payload.vp === 'number') ? payload.vp : 0,
-                clienteNovo: false,
+                clienteNovo: validarSeloClientePDV(payload.seloCliente) === 'CLIENTE NOVO',
+                clienteSelo: validarSeloClientePDV(payload.seloCliente),
                 pedidoSelo10Id: payload.id || null
             };
             // Cria a comanda pelo MESMO finalizeCurrentOrder da
@@ -6732,6 +6794,255 @@
                 if (!firebase.apps || firebase.apps.length === 0) firebase.initializeApp(FIREBASE_CONFIG);
                 return firebase.database();
             } catch (e) { console.warn('[Firebase] Falha ao iniciar:', e); return null; }
+        }
+
+
+        // ==========================================
+        // CONTATOS DE CLIENTES (nuvem)
+        // O Selo10 grava cada cliente em `contatos/<numeroNormalizado>`
+        // com nome, total de pizzas e nº de pedidos. Aqui o PDV só lê
+        // (lista ao vivo) e, na estreia, preenche os contatos que
+        // faltam a partir do histórico de /pedidos — sem nunca alterar
+        // um contato que já existe. O total de pizzas aparece SÓ nesta
+        // lista: não vai na impressão nem no WhatsApp.
+        // ==========================================
+        var contatosPDVAtual = {};
+        var contatosPDVEscutando = false;
+        var contatosPDVErro = '';
+        var preenchendoContatosIniciais = false;
+        var CONTATOS_BACKFILL_KEY = 'pp_contatos_backfill_v1';
+
+        function validarSeloClientePDV(valor) {
+            return (valor === 'CLIENTE NOVO' || valor === 'CLIENTE FIEL') ? valor : '';
+        }
+
+        // Só dígitos, com DDI 55 (mesma regra do Selo10).
+        function normalizarNumeroContatoPDV(valor) {
+            var d = String(valor || '').replace(/\D/g, '');
+            if (d.length === 10 || d.length === 11) return '55' + d;
+            if ((d.length === 12 || d.length === 13) && d.indexOf('55') === 0) return d;
+            return '';
+        }
+
+        function textoSemAcentoContatoPDV(valor) {
+            return String(valor || '').toLowerCase()
+                .replace(/[áàãâä]/g, 'a').replace(/[éèêë]/g, 'e')
+                .replace(/[íìîï]/g, 'i').replace(/[óòõôö]/g, 'o')
+                .replace(/[úùûü]/g, 'u').replace(/[ç]/g, 'c');
+        }
+
+        // Mesma regra de contagem do Selo10: pizza (categoria
+        // chef/pizzas/doces, ou com tamanho/sabores) conta a
+        // quantidade; COMBO FAMÍLIA conta 1 pizza por combo; bebida e
+        // borda avulsa não contam. Pedido antigo sem categoria: vale o
+        // tamanho e, sem tamanho, o nome (bebida conhecida não conta).
+        function itemEhPizzaContatoPDV(item) {
+            if (!item || typeof item !== 'object') return false;
+            var nome = textoSemAcentoContatoPDV(item.nome || '');
+            if (item.isPromo || item.promo || nome.indexOf('combo familia') !== -1) return true;
+            if (item.categoria === 'bebidas' || item.isNcGuarana || item.isBordaUpsell) return false;
+            if (item.categoria === 'chef' || item.categoria === 'pizzas' || item.categoria === 'doces') return true;
+            if (item.tamanho || item.isMultiFlavors || item.isMontarPizza) return true;
+            if (Array.isArray(item.flavors) && item.flavors.length) return true;
+            if (/(coca-cola|coca cola|guarana|fanta|sprite|refrigerante|agua|suco|heineken|lata|600ml|1,5l|1.5l|2l)/.test(nome)) return false;
+            if (/^borda\b/.test(nome)) return false;
+            return !!nome;
+        }
+
+        function contarPizzasItensContatoPDV(itens) {
+            var total = 0;
+            (Array.isArray(itens) ? itens : []).forEach(function(item) {
+                if (!itemEhPizzaContatoPDV(item)) return;
+                var qtd = parseInt(item.qtd !== undefined ? item.qtd : item.qty, 10);
+                total += (isFinite(qtd) && qtd > 0) ? qtd : 1;
+            });
+            return total;
+        }
+
+        function formatarTelefoneContatoPDV(numero) {
+            var d = normalizarNumeroContatoPDV(numero);
+            if (!d) return String(numero || '');
+            var local = d.slice(2);
+            if (local.length === 11) return '(' + local.slice(0, 2) + ') ' + local.slice(2, 7) + '-' + local.slice(7);
+            if (local.length === 10) return '(' + local.slice(0, 2) + ') ' + local.slice(2, 6) + '-' + local.slice(6);
+            return d;
+        }
+
+        function formatarDataContatoPDV(iso) {
+            var dia = diaBrasiliaDeData(iso);
+            if (!dia) return '';
+            var partes = dia.split('-');
+            return partes.length === 3 ? (partes[2] + '/' + partes[1] + '/' + partes[0]) : dia;
+        }
+
+        function iniciarContatosPDV() {
+            try { preencherContatosIniciaisPDV(); } catch (e) {}
+            if (contatosPDVEscutando) { renderContatosPDV(); return; }
+            var db = firebaseAppPDV();
+            if (!db) {
+                contatosPDVErro = 'Sem conexão com o Firebase agora — confira a internet e abra Contatos de novo.';
+                renderContatosPDV();
+                return;
+            }
+            contatosPDVEscutando = true;
+            db.ref('contatos').on('value', function(snap) {
+                contatosPDVAtual = (snap && snap.val()) || {};
+                contatosPDVErro = '';
+                renderContatosPDV();
+            }, function(err) {
+                console.warn('[Contatos] Falha ao ler contatos:', err);
+                contatosPDVEscutando = false;
+                contatosPDVErro = 'Não consegui carregar os contatos — confira a internet e abra Contatos de novo.';
+                renderContatosPDV();
+            });
+            renderContatosPDV();
+        }
+
+        function renderContatosPDV() {
+            var listaEl = document.getElementById('contatosLista');
+            var resumoEl = document.getElementById('contatosResumo');
+            if (!listaEl) return;
+            if (contatosPDVErro) {
+                if (resumoEl) resumoEl.textContent = '';
+                listaEl.innerHTML = '<div class="empty-state" style="padding:24px 0;"><p style="color:var(--danger);font-size:12px;">' + escapeHtml(contatosPDVErro) + '</p></div>';
+                return;
+            }
+            var buscaEl = document.getElementById('contatosBusca');
+            var busca = buscaEl ? String(buscaEl.value || '') : '';
+            var buscaNome = textoSemAcentoContatoPDV(busca).trim();
+            var buscaDigitos = busca.replace(/\D/g, '');
+            var todos = Object.keys(contatosPDVAtual || {}).map(function(numero) {
+                var c = contatosPDVAtual[numero] || {};
+                return {
+                    numero: normalizarNumeroContatoPDV(numero) || numero,
+                    nome: c.nome || 'Sem nome',
+                    pizzas: parseInt(c.pizzas, 10) || 0,
+                    pedidos: parseInt(c.pedidos, 10) || 0,
+                    ultimoPedido: c.ultimoPedido || ''
+                };
+            }).filter(function(c) { return !!normalizarNumeroContatoPDV(c.numero); });
+            var filtrados = todos.filter(function(c) {
+                if (!buscaNome && !buscaDigitos) return true;
+                var nomeOk = buscaNome && textoSemAcentoContatoPDV(c.nome).indexOf(buscaNome) !== -1;
+                var numeroOk = buscaDigitos && c.numero.indexOf(buscaDigitos) !== -1;
+                return !!(nomeOk || numeroOk);
+            });
+            filtrados.sort(function(a, b) {
+                if (b.pizzas !== a.pizzas) return b.pizzas - a.pizzas;
+                if (b.pedidos !== a.pedidos) return b.pedidos - a.pedidos;
+                var porData = String(b.ultimoPedido || '').localeCompare(String(a.ultimoPedido || ''));
+                if (porData) return porData;
+                return String(a.nome).localeCompare(String(b.nome));
+            });
+            if (resumoEl) {
+                var totalPizzas = todos.reduce(function(soma, c) { return soma + c.pizzas; }, 0);
+                resumoEl.textContent = filtrados.length + ' de ' + todos.length + ' contato(s) • 🍕 ' + totalPizzas + ' pizzas no total';
+            }
+            if (!filtrados.length) {
+                listaEl.innerHTML = '<div class="empty-state" style="padding:24px 0;"><p style="color:var(--text-muted);font-size:12px;">' +
+                    (todos.length ? 'Nenhum contato encontrado nessa busca.' : 'Nenhum contato ainda. Quando um cliente pedir pelo Selo10, ele aparece aqui.') +
+                    '</p></div>';
+                return;
+            }
+            listaEl.innerHTML = filtrados.map(function(c) {
+                var dataUltimo = formatarDataContatoPDV(c.ultimoPedido);
+                return '<div class="contato-card">' +
+                    '<div class="contato-info">' +
+                        '<div class="contato-nome">' + escapeHtml(c.nome) + '</div>' +
+                        '<div class="contato-numero">' + escapeHtml(formatarTelefoneContatoPDV(c.numero)) + '</div>' +
+                        '<div class="contato-meta">' +
+                            '<span class="contato-pizzas">🍕 ' + c.pizzas + (c.pizzas === 1 ? ' pizza' : ' pizzas') + '</span>' +
+                            '<span>' + c.pedidos + (c.pedidos === 1 ? ' pedido' : ' pedidos') + '</span>' +
+                            (dataUltimo ? '<span>Último: ' + escapeHtml(dataUltimo) + '</span>' : '') +
+                        '</div>' +
+                    '</div>' +
+                    '<a class="contato-whatsapp" href="https://wa.me/' + c.numero + '" target="_blank" rel="noopener" aria-label="Abrir WhatsApp do contato">' +
+                        '<i class="fab fa-whatsapp"></i><span>WhatsApp</span>' +
+                    '</a>' +
+                '</div>';
+            }).join('');
+        }
+
+        // Monta os contatos a partir do histórico de /pedidos: só
+        // Selo10, sem cancelados nem pedidos de teste, um registro por
+        // id de pedido (o mesmo pedido gravado 2x conta uma vez só).
+        function montarContatosDoHistoricoPDV(pedidos) {
+            var lista = Object.keys(pedidos || {}).map(function(pushId) { return pedidos[pushId]; })
+                .filter(function(p) { return p && typeof p === 'object'; })
+                .sort(function(a, b) { return String(a.data || '').localeCompare(String(b.data || '')); });
+            var vistos = {};
+            var contatos = {};
+            lista.forEach(function(p) {
+                if (p.origem !== 'selo10') return;
+                if (p.status === 'cancelado') return;
+                if (p.id) {
+                    if (vistos[p.id]) return;
+                    vistos[p.id] = true;
+                }
+                var nome = (p.cliente && p.cliente.nome) ? String(p.cliente.nome) : '';
+                if (textoSemAcentoContatoPDV(nome).indexOf('teste') !== -1) return;
+                var numero = normalizarNumeroContatoPDV(p.cliente && p.cliente.telefone);
+                if (!numero) return;
+                var data = p.data || '';
+                if (!contatos[numero]) {
+                    contatos[numero] = {
+                        nome: nome,
+                        pizzas: 0,
+                        pedidos: 0,
+                        primeiroPedido: data,
+                        ultimoPedido: data,
+                        ultimoPedidoId: p.id || ''
+                    };
+                }
+                var contato = contatos[numero];
+                if (nome) contato.nome = nome;
+                contato.pizzas += contarPizzasItensContatoPDV(p.itens);
+                contato.pedidos += 1;
+                if (data && (!contato.primeiroPedido || data < contato.primeiroPedido)) contato.primeiroPedido = data;
+                if (data && data >= (contato.ultimoPedido || '')) {
+                    contato.ultimoPedido = data;
+                    contato.ultimoPedidoId = p.id || contato.ultimoPedidoId || '';
+                }
+            });
+            return contatos;
+        }
+
+        // Preenchimento inicial: adiciona SÓ os contatos do histórico
+        // que ainda não existem (transação no nó inteiro, para dois
+        // celulares não se atropelarem). Contato existente nunca é
+        // alterado aqui. Roda uma vez por aparelho; se falhar, tenta
+        // de novo na próxima abertura.
+        function preencherContatosIniciaisPDV() {
+            if (preenchendoContatosIniciais) return Promise.resolve(false);
+            try {
+                if (localStorage.getItem(CONTATOS_BACKFILL_KEY) === '1') return Promise.resolve(false);
+            } catch (e) {}
+            var db = firebaseAppPDV();
+            if (!db) return Promise.resolve(false);
+            preenchendoContatosIniciais = true;
+            return db.ref('pedidos').once('value').then(function(snap) {
+                var historico = montarContatosDoHistoricoPDV((snap && snap.val()) || {});
+                if (!Object.keys(historico).length) {
+                    try { localStorage.setItem(CONTATOS_BACKFILL_KEY, '1'); } catch (e) {}
+                    return false;
+                }
+                return db.ref('contatos').transaction(function(atual) {
+                    var resultado = (atual && typeof atual === 'object') ? atual : {};
+                    Object.keys(historico).forEach(function(numero) {
+                        if (!resultado[numero]) resultado[numero] = historico[numero];
+                    });
+                    return resultado;
+                }).then(function() {
+                    try { localStorage.setItem(CONTATOS_BACKFILL_KEY, '1'); } catch (e) {}
+                    return true;
+                });
+            }).catch(function(err) {
+                console.warn('[Contatos] Preenchimento inicial falhou (tenta de novo ao reabrir):', err);
+                return false;
+            }).then(function(resultado) {
+                preenchendoContatosIniciais = false;
+                return resultado;
+            });
         }
 
         function atualizarBadgeFirebase(estado) {
@@ -6833,6 +7144,7 @@
                 valorPago: (typeof pedido.valorPago === 'number') ? pedido.valorPago : 0,
                 obs: pedido.obs || '',
                 cliente: pedido.cliente || { nome: '', telefone: '', endereco: pedido.endereco || '' },
+                seloCliente: validarSeloClientePDV(pedido.seloCliente),
                 id: pedido.id || ''
             };
             if (!validarPedidoSelo10(payload)) return null;
@@ -6852,7 +7164,8 @@
                 nome: (payload.cliente && payload.cliente.nome) ? payload.cliente.nome : null,
                 borda: null,
                 valorRecebido: (typeof payload.valorPago === 'number') ? payload.valorPago : 0,
-                clienteNovo: false,
+                clienteNovo: validarSeloClientePDV(payload.seloCliente) === 'CLIENTE NOVO',
+                clienteSelo: validarSeloClientePDV(payload.seloCliente),
                 pedidoSelo10Id: payload.id || null
             };
             suprimirImpressaoAutomatica = true;
@@ -7279,6 +7592,7 @@
                     atualizarBadgeFirebase(snap.val() ? 'conectado' : 'offline');
                 });
                 firebaseEscutando = true;
+                try { preencherContatosIniciaisPDV(); } catch (e) {}
             } catch (e) {
                 console.warn('[Firebase] Falha ao ligar o ouvinte:', e);
                 atualizarBadgeFirebase('erro');
@@ -8009,6 +8323,9 @@
             
             if (state.pedidoEmAndamento.nome) {
                 content += `\nCliente: ${state.pedidoEmAndamento.nome}`;
+                var seloConteudo = validarSeloClientePDV(state.pedidoEmAndamento.clienteSelo) ||
+                    (state.pedidoEmAndamento.clienteNovo ? 'CLIENTE NOVO' : '');
+                if (seloConteudo) content += `\n*** ${seloConteudo} ***`;
             }
             
             if (state.pedidoEmAndamento.telefone) {
@@ -8039,7 +8356,8 @@
                 endereco: state.pedidoEmAndamento.endereco,
                 telefone: state.pedidoEmAndamento.telefone,
                 nome: state.pedidoEmAndamento.nome,
-                clienteNovo: !!state.pedidoEmAndamento.clienteNovo
+                clienteNovo: !!state.pedidoEmAndamento.clienteNovo,
+                clienteSelo: validarSeloClientePDV(state.pedidoEmAndamento.clienteSelo)
             };
             
             await printComandaOptimized(tempComanda);
@@ -8071,6 +8389,7 @@
 
         function toggleClienteNovo() {
             state.pedidoEmAndamento.clienteNovo = !state.pedidoEmAndamento.clienteNovo;
+            state.pedidoEmAndamento.clienteSelo = state.pedidoEmAndamento.clienteNovo ? 'CLIENTE NOVO' : '';
             saveData();
             updatePedidoEmAndamentoUI();
             showToast(state.pedidoEmAndamento.clienteNovo ? 'Marcado como Cliente Novo!' : 'Marcação de Cliente Novo removida');
@@ -8104,6 +8423,7 @@
                 tamanho: '',
                 borda: state.pedidoEmAndamento.borda?.nome || null,
                 clienteNovo: !!state.pedidoEmAndamento.clienteNovo,
+                clienteSelo: validarSeloClientePDV(state.pedidoEmAndamento.clienteSelo),
                 pedidoSelo10Id: state.pedidoEmAndamento.pedidoSelo10Id || null,
                 itens: JSON.parse(JSON.stringify(state.pedidoEmAndamento.itens)),
                 endereco: state.pedidoEmAndamento.endereco,
@@ -8124,7 +8444,8 @@
                 nome: null,
                 borda: null,
                 valorRecebido: 0,
-                clienteNovo: false
+                clienteNovo: false,
+                clienteSelo: ''
             };
             
             resetObsRapidas();
@@ -8246,7 +8567,8 @@
                 nome: (typeof payload.nm === 'string' && payload.nm) ? payload.nm : null,
                 borda: null,
                 valorRecebido: payload.vp || 0,
-                clienteNovo: false,
+                clienteNovo: validarSeloClientePDV(payload.sc) === 'CLIENTE NOVO',
+                clienteSelo: validarSeloClientePDV(payload.sc),
                 pedidoSelo10Id: codigo
             };
 
@@ -8270,7 +8592,8 @@
                 nome: null,
                 borda: null,
                 valorRecebido: 0,
-                clienteNovo: false
+                clienteNovo: false,
+                clienteSelo: ''
             };
             
             resetObsRapidas();
@@ -8293,6 +8616,7 @@
             if (section === 'config') window.scrollTo(0, 0);
             
             if (section === 'pedidos') loadPedidos();
+            if (section === 'contatos') iniciarContatosPDV();
             if (section === 'relatorios') updateStats();
             if (section === 'config') {
                 renderCardapioList();
@@ -9159,7 +9483,8 @@
                 nome: comanda.nome || null,
                 borda: null,
                 valorRecebido: 0,
-                clienteNovo: !!comanda.clienteNovo
+                clienteNovo: !!comanda.clienteNovo,
+                clienteSelo: validarSeloClientePDV(comanda.clienteSelo) || (comanda.clienteNovo ? 'CLIENTE NOVO' : '')
             };
             
             state.comandas = state.comandas.filter(c => c.id !== id);
@@ -9792,11 +10117,26 @@
             r += `${date.toLocaleDateString('pt-BR')} ${date.toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'})}\n`;
             r += '------------------------\n';
             
-            if (comanda.clienteNovo) {
+            // Selo do cliente (CLIENTE NOVO/FIEL) em texto simples,
+            // logo depois do nome — nome e telefone continuam na
+            // comanda como sempre. Comanda antiga sem selo imprime
+            // como hoje; a marcação manual antiga (clienteNovo) vira
+            // CLIENTE NOVO. Sem linha de nome, o selo vai em destaque
+            // no topo, como a marcação manual já fazia.
+            var seloImpressao = validarSeloClientePDV(comanda.clienteSelo) ||
+                (comanda.clienteNovo ? 'CLIENTE NOVO' : '');
+            var conteudoTicket = ticket.content || '';
+            var conteudoTemSelo = seloImpressao && conteudoTicket.indexOf(seloImpressao) !== -1;
+            var conteudoTemCliente = /^Cliente:/m.test(conteudoTicket);
+            if (seloImpressao && !conteudoTemSelo && conteudoTemCliente) {
+                conteudoTicket = conteudoTicket.replace(/^(Cliente:.*)$/m, '$1\n*** ' + seloImpressao + ' ***');
+                conteudoTemSelo = true;
+            }
+            if (seloImpressao && !conteudoTemSelo && ticketNum === 1) {
                 r += '\x1B\x61\x01'; // Centro
                 r += '\x1D\x21\x11'; // Duplo (altura e largura)
                 r += '\x1B\x45\x01'; // Negrito
-                r += '*** CLIENTE NOVO ***\n';
+                r += '*** ' + seloImpressao + ' ***\n';
                 r += '\x1B\x45\x00'; // Normal
                 r += '\x1D\x21\x00'; // Tamanho normal
                 r += '\x1B\x61\x00'; // Esquerda
@@ -9804,7 +10144,7 @@
             }
             
             r += '\x1B\x61\x00'; // Esquerda
-            r += removeAccents(ticket.content) + '\n';
+            r += removeAccents(conteudoTicket) + '\n';
             
             r += '------------------------\n';
             r += '\x1B\x61\x01'; // Centro
@@ -10667,7 +11007,8 @@
                 nome: null,
                 borda: null,
                 valorRecebido: 0,
-                clienteNovo: false
+                clienteNovo: false,
+                clienteSelo: ''
             };
             state.finance = {
                 funcionario: 0,
