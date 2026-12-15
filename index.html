@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-15f-mapa-atacadoes -->
+<!-- PDV-VERSAO: 2026-12-15g-rota-atacadoes -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=pdv*/
@@ -10221,7 +10221,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-15f-mapa-atacadoes';
+        var PDV_VERSAO_ATUAL = '2026-12-15g-rota-atacadoes';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -12669,6 +12669,61 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (!busca) busca = 'atacadão Recanto das Emas DF';
             return [{ rotulo: busca, url: urlMapaAtacPDV(busca) }];
         }
+
+        // ROTA DE COMPRAS: paradas = mercados mais baratos do resumo do dia,
+        // sem repetir loja, na ordem do trajeto Luziânia -> Recanto das Emas,
+        // terminando na Perfect Pizzaria. Monta a partir do resumo lido do nó,
+        // então acompanha sozinha quando o resumo do dia muda.
+        function ordemTrajetoAtacPDV(rotulo) {
+            var t = String(rotulo || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+            var ordem = [
+                [/costa luziania/, 10], [/dia a dia luziania/, 11],
+                [/costa valparaiso/, 20], [/assai/, 21], [/fort/, 22], [/super adega/, 23], [/atacadao valparaiso/, 24],
+                [/santa maria/, 30],
+                [/dia a dia gama/, 40], [/atacadao gama/, 41],
+                [/riacho/, 50],
+                [/dia a dia recanto/, 60], [/atacadao recanto/, 61],
+                [/luziania/, 12], [/valparaiso/, 25], [/gama/, 42], [/recanto/, 62]
+            ];
+            for (var i = 0; i < ordem.length; i++) if (ordem[i][0].test(t)) return ordem[i][1];
+            return 35;
+        }
+        function paradasRotaAtacadoesPDV(r) {
+            var porLoja = {}, lista = [];
+            (r && r.maisBaratos || []).forEach(function (x) {
+                var mapas = mapasAtacadoesPDV(x.loja);
+                // Mesmo preço no Costa Luziânia/Valparaíso: uma parada só, a de Valparaíso (no caminho).
+                var m = mapas.length > 1 ? mapas[mapas.length - 1] : mapas[0];
+                if (!m) return;
+                if (!porLoja[m.rotulo]) {
+                    var busca = m.rotulo;
+                    try { busca = decodeURIComponent(String(m.url).split('query=')[1] || m.rotulo); } catch (e) {}
+                    porLoja[m.rotulo] = { rotulo: m.rotulo, url: m.url, busca: busca, ordem: ordemTrajetoAtacPDV(m.rotulo), itens: [] };
+                    lista.push(porLoja[m.rotulo]);
+                }
+                porLoja[m.rotulo].itens.push(x.ingrediente);
+            });
+            lista.sort(function (a, b) { return a.ordem - b.ordem; });
+            return lista;
+        }
+        function urlRotaAtacadoesPDV(paradas) {
+            var destino = 'Perfect Pizzaria Av. Potiguar Q 205 Conj. 3 Lote 8 Recanto das Emas DF';
+            var url = 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(destino);
+            if (paradas.length) url += '&waypoints=' + encodeURIComponent(paradas.map(function (p) { return p.busca; }).join('|'));
+            return url;
+        }
+        function htmlRotaAtacadoesPDV(r) {
+            var paradas = paradasRotaAtacadoesPDV(r);
+            if (!paradas.length) return '';
+            var lista = paradas.map(function (p, i) {
+                return '<a href="' + p.url + '" target="_blank" rel="noopener" style="display:flex;gap:10px;align-items:center;padding:10px;min-height:52px;border-bottom:1px solid var(--surface-light);color:var(--text);text-decoration:none;">' +
+                    '<span style="font-size:20px;font-weight:800;color:#22c55e;">' + (i + 1) + '.</span>' +
+                    '<span style="flex:1;font-size:15px;"><strong>' + escAtacPDV(p.rotulo) + '</strong><br><span style="color:var(--text-muted);font-size:13px;">🛒 ' + escAtacPDV(p.itens.join(', ')) + '</span></span>' +
+                    '<span style="color:#38bdf8;font-weight:800;font-size:13px;white-space:nowrap;">🗺️ Mapa</span></a>';
+            }).join('');
+            return '<a href="' + urlRotaAtacadoesPDV(paradas) + '" target="_blank" rel="noopener" style="display:block;text-align:center;padding:16px;margin:12px 0 6px;border-radius:14px;background:#16a34a;color:#fff;font-size:19px;font-weight:800;text-decoration:none;">🧭 Planejar rota — ' + paradas.length + (paradas.length === 1 ? ' parada' : ' paradas') + ' até a pizzaria</a>' +
+                '<p style="color:var(--text-muted);font-size:13px;margin:4px 0 6px;">Abre o mapa já com todas as paradas marcadas, na ordem do caminho, saindo de onde você está e terminando na Perfect Pizzaria:</p>' + lista;
+        }
         function renderResumoAtacadoesPDV(r, fonte) {
             var box = document.getElementById('atacadoesResumoPDV'); if (!box || !r) return;
             var mb = (r.maisBaratos || []).map(function (x) {
@@ -12694,7 +12749,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 '<span style="flex:1;font-size:18px;font-weight:800;">🧀 Ingredientes — resumo do dia</span>' +
                 '<button type="button" class="btn-primary" style="width:auto;padding:10px 16px;font-size:15px;" onclick="carregarResumoAtacadoesPDV()">🔄 Atualizar</button></div>' +
                 '<p style="color:var(--text-muted);font-size:13px;margin:6px 0 10px;">Preços de <strong>' + escAtacPDV(r.data || '') + '</strong>' + (fonte ? ' (' + fonte + ')' : '') + '. Atualiza sozinho todo dia de manhã, lendo os encartes oficiais — toque num ingrediente para abrir o mapa do mercado mais barato.</p>' +
-                '<div style="font-size:16px;font-weight:800;margin:10px 0 4px;">🏆 Mais barato de cada ingrediente</div>' + mb +
+                htmlRotaAtacadoesPDV(r) +
+                '<div style="font-size:16px;font-weight:800;margin:14px 0 4px;">🏆 Mais barato de cada ingrediente</div>' + mb +
                 (r.naoConsta ? '<p style="color:var(--text-muted);font-size:13px;margin:8px 0;">Não consta nos encartes de hoje: ' + escAtacPDV(r.naoConsta) + '.</p>' : '') +
                 '<div style="font-size:16px;font-weight:800;margin:14px 0 4px;">🏪 Por mercado — onde parar</div>' + pm;
         }
