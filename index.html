@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-15m-combos-config -->
+<!-- PDV-VERSAO: 2026-12-15n-cronometros-config -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=pdv*/
@@ -5785,6 +5785,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         <input type="text" class="input-field" id="cfgJogoGuaranaTolerancia" inputmode="decimal" placeholder="Ex: 0,10"></div>
                     <div class="input-group"><label>Prêmio</label>
                         <input type="text" class="input-field" id="cfgJogoGuaranaPremio" placeholder="Ex: Guaraná 1,5L"></div>
+                    <div class="input-group"><label>Chances iniciais (vale no próximo ciclo/dia)</label>
+                        <input type="text" class="input-field" id="cfgJogoGuaranaChancesIniciais" inputmode="numeric" placeholder="Ex: 1"></div>
                     <div class="input-group"><label>Chances do bônus avaliação 5 estrelas</label>
                         <input type="text" class="input-field" id="cfgJogoGuaranaChancesAvaliacao" inputmode="numeric" placeholder="Ex: 2"></div>
                     <div class="input-group"><label>Chances do bônus Postou, Marcou, Ganhou</label>
@@ -5798,6 +5800,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         <input type="text" class="input-field" id="cfgJogoPizzaTolerancia" inputmode="decimal" placeholder="Ex: 0,10"></div>
                     <div class="input-group"><label>Prêmio</label>
                         <input type="text" class="input-field" id="cfgJogoPizzaPremio" placeholder="Ex: Pizza Grande Tradicional"></div>
+                    <div class="input-group"><label>Chances iniciais (0 = só comprando; vale no próximo ciclo/dia)</label>
+                        <input type="text" class="input-field" id="cfgJogoPizzaChancesIniciais" inputmode="numeric" placeholder="Ex: 0"></div>
                     <div class="input-group"><label>Chances do bônus Postou, Marcou, Ganhou</label>
                         <input type="text" class="input-field" id="cfgJogoPizzaChancesPostou" inputmode="numeric" placeholder="Ex: 3"></div>
                     <strong style="display:block;margin:18px 0 8px;">🔥 Cronômetro do Combo Família</strong>
@@ -7844,7 +7848,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 if (!configAtual.ok && configAtual.status !== 404) { msg('Cardápio publicado, mas as taxas não foram: ' + ghErroLegivel(configAtual.status), true); return; }
                 var baseConfig = (configAtual.ok && configAtual.dados && typeof configAtual.dados === 'object' && !Array.isArray(configAtual.dados)) ? configAtual.dados : {};
                 var cfgSelo10 = garantirSelo10Config();
-                var configConteudo = JSON.stringify(Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: taxasEntregaParaPublicarPDV(), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, conviteAtivo: cfgSelo10.conviteAtivo !== false, convitePercentual: cfgSelo10.convitePercentual, jogoGuaranaAtivo: cfgSelo10.jogoGuaranaAtivo !== false, jogoGuaranaTempoAlvo: cfgSelo10.jogoGuaranaTempoAlvo, jogoGuaranaTolerancia: cfgSelo10.jogoGuaranaTolerancia, jogoGuaranaPremio: cfgSelo10.jogoGuaranaPremio, jogoGuaranaChancesAvaliacao: cfgSelo10.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: cfgSelo10.jogoGuaranaChancesPostou, jogoPizzaAtivo: cfgSelo10.jogoPizzaAtivo !== false, jogoPizzaTempoAlvo: cfgSelo10.jogoPizzaTempoAlvo, jogoPizzaTolerancia: cfgSelo10.jogoPizzaTolerancia, jogoPizzaPremio: cfgSelo10.jogoPizzaPremio, jogoPizzaChancesPostou: cfgSelo10.jogoPizzaChancesPostou, comboCronometroAtivo: cfgSelo10.comboCronometroAtivo !== false, comboCronometroSegundos: cfgSelo10.comboCronometroSegundos, comboCronometroTexto: cfgSelo10.comboCronometroTexto, combos: normalizarCombosPDV(cfgSelo10.combos), selfieAtiva: cfgSelo10.selfieAtiva !== false, selfieHoraInicio: cfgSelo10.selfieHoraInicio, selfieHoraFim: cfgSelo10.selfieHoraFim, selfiePremio: cfgSelo10.selfiePremio, selfieInstagram: cfgSelo10.selfieInstagram, vozAtivo: cfgSelo10.vozAtivo !== false, vozTexto: cfgSelo10.vozTexto, mostrarHorarioAgendado: cfgSelo10.mostrarHorarioAgendado !== false, bloquearEventoHorario: cfgSelo10.bloquearEventoHorario !== false, botoesFlutuantes: normalizarBotoesFlutuantesPDV(cfgSelo10.botoesFlutuantes), promoTresSaboresFora: promoTresForaPublicaPDV(), linkSiteWhatsAtivo: linkSiteWhatsPublicoPDV().linkSiteWhatsAtivo, linkSiteWhatsTexto: linkSiteWhatsPublicoPDV().linkSiteWhatsTexto, linkSiteWhatsUrl: linkSiteWhatsPublicoPDV().linkSiteWhatsUrl, avaliacaoGoogleAtivo: avaliacaoGooglePublicoPDV().avaliacaoGoogleAtivo, avaliacaoGoogleTexto: avaliacaoGooglePublicoPDV().avaliacaoGoogleTexto, avaliacaoGoogleUrl: avaliacaoGooglePublicoPDV().avaliacaoGoogleUrl, bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) }), null, 2) + '\n';
+                var configConteudo = JSON.stringify(Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: taxasEntregaParaPublicarPDV(), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, conviteAtivo: cfgSelo10.conviteAtivo !== false, convitePercentual: cfgSelo10.convitePercentual, jogoGuaranaAtivo: cfgSelo10.jogoGuaranaAtivo !== false, jogoGuaranaTempoAlvo: cfgSelo10.jogoGuaranaTempoAlvo, jogoGuaranaTolerancia: cfgSelo10.jogoGuaranaTolerancia, jogoGuaranaPremio: cfgSelo10.jogoGuaranaPremio, jogoGuaranaChancesIniciais: cfgSelo10.jogoGuaranaChancesIniciais, jogoGuaranaChancesAvaliacao: cfgSelo10.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: cfgSelo10.jogoGuaranaChancesPostou, jogoPizzaAtivo: cfgSelo10.jogoPizzaAtivo !== false, jogoPizzaTempoAlvo: cfgSelo10.jogoPizzaTempoAlvo, jogoPizzaTolerancia: cfgSelo10.jogoPizzaTolerancia, jogoPizzaPremio: cfgSelo10.jogoPizzaPremio, jogoPizzaChancesIniciais: cfgSelo10.jogoPizzaChancesIniciais, jogoPizzaChancesPostou: cfgSelo10.jogoPizzaChancesPostou, comboCronometroAtivo: cfgSelo10.comboCronometroAtivo !== false, comboCronometroSegundos: cfgSelo10.comboCronometroSegundos, comboCronometroTexto: cfgSelo10.comboCronometroTexto, combos: normalizarCombosPDV(cfgSelo10.combos), selfieAtiva: cfgSelo10.selfieAtiva !== false, selfieHoraInicio: cfgSelo10.selfieHoraInicio, selfieHoraFim: cfgSelo10.selfieHoraFim, selfiePremio: cfgSelo10.selfiePremio, selfieInstagram: cfgSelo10.selfieInstagram, vozAtivo: cfgSelo10.vozAtivo !== false, vozTexto: cfgSelo10.vozTexto, mostrarHorarioAgendado: cfgSelo10.mostrarHorarioAgendado !== false, bloquearEventoHorario: cfgSelo10.bloquearEventoHorario !== false, botoesFlutuantes: normalizarBotoesFlutuantesPDV(cfgSelo10.botoesFlutuantes), promoTresSaboresFora: promoTresForaPublicaPDV(), linkSiteWhatsAtivo: linkSiteWhatsPublicoPDV().linkSiteWhatsAtivo, linkSiteWhatsTexto: linkSiteWhatsPublicoPDV().linkSiteWhatsTexto, linkSiteWhatsUrl: linkSiteWhatsPublicoPDV().linkSiteWhatsUrl, avaliacaoGoogleAtivo: avaliacaoGooglePublicoPDV().avaliacaoGoogleAtivo, avaliacaoGoogleTexto: avaliacaoGooglePublicoPDV().avaliacaoGoogleTexto, avaliacaoGoogleUrl: avaliacaoGooglePublicoPDV().avaliacaoGoogleUrl, bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) }), null, 2) + '\n';
                 var b64c = btoa(unescape(encodeURIComponent(configConteudo)));
                 var rc = await ghPutArquivo('config.json', b64c, 'Atualizar taxas de entrega pelo PDV', configAtual.ok ? configAtual.sha : null);
                 if (!rc.ok) { msg('Cardápio publicado, mas as taxas não foram: ' + ghErroLegivel(rc.status), true); return; }
@@ -10088,10 +10092,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 conviteAtivo: c.conviteAtivo !== false, convitePercentual: c.convitePercentual,
                 jogoGuaranaAtivo: c.jogoGuaranaAtivo !== false, jogoGuaranaTempoAlvo: c.jogoGuaranaTempoAlvo,
                 jogoGuaranaTolerancia: c.jogoGuaranaTolerancia, jogoGuaranaPremio: c.jogoGuaranaPremio,
-                jogoGuaranaChancesAvaliacao: c.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: c.jogoGuaranaChancesPostou,
+                jogoGuaranaChancesIniciais: c.jogoGuaranaChancesIniciais, jogoGuaranaChancesAvaliacao: c.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: c.jogoGuaranaChancesPostou,
                 jogoPizzaAtivo: c.jogoPizzaAtivo !== false, jogoPizzaTempoAlvo: c.jogoPizzaTempoAlvo,
                 jogoPizzaTolerancia: c.jogoPizzaTolerancia, jogoPizzaPremio: c.jogoPizzaPremio,
-                jogoPizzaChancesPostou: c.jogoPizzaChancesPostou,
+                jogoPizzaChancesIniciais: c.jogoPizzaChancesIniciais, jogoPizzaChancesPostou: c.jogoPizzaChancesPostou,
                 comboCronometroAtivo: c.comboCronometroAtivo !== false, comboCronometroSegundos: c.comboCronometroSegundos,
                 comboCronometroTexto: c.comboCronometroTexto,
                 combos: normalizarCombosPDV(c.combos),
@@ -10325,7 +10329,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-15m-combos-config';
+        var PDV_VERSAO_ATUAL = '2026-12-15n-cronometros-config';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -16303,9 +16307,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         function padroesCronometrosPDV() {
             return {
                 jogoGuaranaAtivo: true, jogoGuaranaTempoAlvo: 10, jogoGuaranaTolerancia: 0,
-                jogoGuaranaPremio: 'Guaraná 1,5L', jogoGuaranaChancesAvaliacao: 2, jogoGuaranaChancesPostou: 2,
+                jogoGuaranaPremio: 'Guaraná 1,5L', jogoGuaranaChancesIniciais: 1, jogoGuaranaChancesAvaliacao: 2, jogoGuaranaChancesPostou: 2,
                 jogoPizzaAtivo: true, jogoPizzaTempoAlvo: 10, jogoPizzaTolerancia: 0,
-                jogoPizzaPremio: 'Pizza Grande Tradicional', jogoPizzaChancesPostou: 3,
+                jogoPizzaPremio: 'Pizza Grande Tradicional', jogoPizzaChancesIniciais: 0, jogoPizzaChancesPostou: 3,
                 comboCronometroAtivo: true, comboCronometroSegundos: 120,
                 comboCronometroTexto: '⚡ Corra! Essa oferta está acabando!',
                 selfieAtiva: true, selfieHoraInicio: '07:00', selfieHoraFim: '22:00',
@@ -16338,6 +16342,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (!isFinite(out.jogoGuaranaTolerancia) || out.jogoGuaranaTolerancia < 0 || out.jogoGuaranaTolerancia > 2) return { ok: false, erro: 'Tolerância do jogo do Guaraná inválida — use de 0 a 2 segundos (ex: 0,10).' };
             out.jogoGuaranaPremio = texto(v.jogoGuaranaPremio);
             if (!out.jogoGuaranaPremio) return { ok: false, erro: 'Informe o prêmio do jogo do Guaraná.' };
+            out.jogoGuaranaChancesIniciais = inteiro(v.jogoGuaranaChancesIniciais);
+            if (out.jogoGuaranaChancesIniciais == null || out.jogoGuaranaChancesIniciais < 0 || out.jogoGuaranaChancesIniciais > 20) return { ok: false, erro: 'Chances iniciais do Guaraná inválidas — use um número inteiro de 0 a 20.' };
             out.jogoGuaranaChancesAvaliacao = inteiro(v.jogoGuaranaChancesAvaliacao);
             if (out.jogoGuaranaChancesAvaliacao == null || out.jogoGuaranaChancesAvaliacao < 1 || out.jogoGuaranaChancesAvaliacao > 20) return { ok: false, erro: 'Chances da avaliação inválidas — use um número inteiro de 1 a 20.' };
             out.jogoGuaranaChancesPostou = inteiro(v.jogoGuaranaChancesPostou);
@@ -16349,6 +16355,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (!isFinite(out.jogoPizzaTolerancia) || out.jogoPizzaTolerancia < 0 || out.jogoPizzaTolerancia > 2) return { ok: false, erro: 'Tolerância do jogo da Pizza inválida — use de 0 a 2 segundos (ex: 0,10).' };
             out.jogoPizzaPremio = texto(v.jogoPizzaPremio);
             if (!out.jogoPizzaPremio) return { ok: false, erro: 'Informe o prêmio do jogo da Pizza.' };
+            out.jogoPizzaChancesIniciais = inteiro(v.jogoPizzaChancesIniciais);
+            if (out.jogoPizzaChancesIniciais == null || out.jogoPizzaChancesIniciais < 0 || out.jogoPizzaChancesIniciais > 20) return { ok: false, erro: 'Chances iniciais da Pizza inválidas — use um número inteiro de 0 a 20.' };
             out.jogoPizzaChancesPostou = inteiro(v.jogoPizzaChancesPostou);
             if (out.jogoPizzaChancesPostou == null || out.jogoPizzaChancesPostou < 1 || out.jogoPizzaChancesPostou > 20) return { ok: false, erro: 'Chances do Postou (Pizza) inválidas — use um número inteiro de 1 a 20.' };
             out.comboCronometroAtivo = v.comboCronometroAtivo === 'sim' || v.comboCronometroAtivo === true;
@@ -16381,10 +16389,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             var res = validarCronometrosPDV({
                 jogoGuaranaAtivo: dados.jogoGuaranaAtivo, jogoGuaranaTempoAlvo: dados.jogoGuaranaTempoAlvo,
                 jogoGuaranaTolerancia: dados.jogoGuaranaTolerancia, jogoGuaranaPremio: dados.jogoGuaranaPremio,
-                jogoGuaranaChancesAvaliacao: dados.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: dados.jogoGuaranaChancesPostou,
+                jogoGuaranaChancesIniciais: dados.jogoGuaranaChancesIniciais, jogoGuaranaChancesAvaliacao: dados.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: dados.jogoGuaranaChancesPostou,
                 jogoPizzaAtivo: dados.jogoPizzaAtivo, jogoPizzaTempoAlvo: dados.jogoPizzaTempoAlvo,
                 jogoPizzaTolerancia: dados.jogoPizzaTolerancia, jogoPizzaPremio: dados.jogoPizzaPremio,
-                jogoPizzaChancesPostou: dados.jogoPizzaChancesPostou,
+                jogoPizzaChancesIniciais: dados.jogoPizzaChancesIniciais, jogoPizzaChancesPostou: dados.jogoPizzaChancesPostou,
                 comboCronometroAtivo: dados.comboCronometroAtivo,
                 comboCronometroMinutos: Math.floor(total / 60), comboCronometroSegundos: total % 60,
                 comboCronometroTexto: dados.comboCronometroTexto,
@@ -16827,9 +16835,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 avaliacaoGoogleUrl: 'https://share.google/CTqu376ssZKnMm5pb',
                 botoesFlutuantes: botoesFlutuantesPadraoPDVConfig(),
                 jogoGuaranaAtivo: true, jogoGuaranaTempoAlvo: 10, jogoGuaranaTolerancia: 0,
-                jogoGuaranaPremio: 'Guaraná 1,5L', jogoGuaranaChancesAvaliacao: 2, jogoGuaranaChancesPostou: 2,
+                jogoGuaranaPremio: 'Guaraná 1,5L', jogoGuaranaChancesIniciais: 1, jogoGuaranaChancesAvaliacao: 2, jogoGuaranaChancesPostou: 2,
                 jogoPizzaAtivo: true, jogoPizzaTempoAlvo: 10, jogoPizzaTolerancia: 0,
-                jogoPizzaPremio: 'Pizza Grande Tradicional', jogoPizzaChancesPostou: 3,
+                jogoPizzaPremio: 'Pizza Grande Tradicional', jogoPizzaChancesIniciais: 0, jogoPizzaChancesPostou: 3,
                 comboCronometroAtivo: true, comboCronometroSegundos: 120,
                 comboCronometroTexto: '⚡ Corra! Essa oferta está acabando!',
                 selfieAtiva: true, selfieHoraInicio: '07:00', selfieHoraFim: '22:00',
@@ -16918,12 +16926,14 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             set('cfgJogoGuaranaTempoAlvo', dec(c.jogoGuaranaTempoAlvo));
             set('cfgJogoGuaranaTolerancia', dec(c.jogoGuaranaTolerancia));
             set('cfgJogoGuaranaPremio', c.jogoGuaranaPremio);
+            set('cfgJogoGuaranaChancesIniciais', c.jogoGuaranaChancesIniciais);
             set('cfgJogoGuaranaChancesAvaliacao', c.jogoGuaranaChancesAvaliacao);
             set('cfgJogoGuaranaChancesPostou', c.jogoGuaranaChancesPostou);
             set('cfgJogoPizzaAtivo', c.jogoPizzaAtivo === false ? 'nao' : 'sim');
             set('cfgJogoPizzaTempoAlvo', dec(c.jogoPizzaTempoAlvo));
             set('cfgJogoPizzaTolerancia', dec(c.jogoPizzaTolerancia));
             set('cfgJogoPizzaPremio', c.jogoPizzaPremio);
+            set('cfgJogoPizzaChancesIniciais', c.jogoPizzaChancesIniciais);
             set('cfgJogoPizzaChancesPostou', c.jogoPizzaChancesPostou);
             set('cfgComboCronometroAtivo', c.comboCronometroAtivo === false ? 'nao' : 'sim');
             set('cfgComboCronometroMinutos', Math.floor((c.comboCronometroSegundos || 120) / 60));
@@ -16942,10 +16952,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             var cronometros = validarCronometrosPDV({
                 jogoGuaranaAtivo: val('cfgJogoGuaranaAtivo'), jogoGuaranaTempoAlvo: val('cfgJogoGuaranaTempoAlvo'),
                 jogoGuaranaTolerancia: val('cfgJogoGuaranaTolerancia'), jogoGuaranaPremio: val('cfgJogoGuaranaPremio'),
-                jogoGuaranaChancesAvaliacao: val('cfgJogoGuaranaChancesAvaliacao'), jogoGuaranaChancesPostou: val('cfgJogoGuaranaChancesPostou'),
+                jogoGuaranaChancesIniciais: val('cfgJogoGuaranaChancesIniciais'), jogoGuaranaChancesAvaliacao: val('cfgJogoGuaranaChancesAvaliacao'), jogoGuaranaChancesPostou: val('cfgJogoGuaranaChancesPostou'),
                 jogoPizzaAtivo: val('cfgJogoPizzaAtivo'), jogoPizzaTempoAlvo: val('cfgJogoPizzaTempoAlvo'),
                 jogoPizzaTolerancia: val('cfgJogoPizzaTolerancia'), jogoPizzaPremio: val('cfgJogoPizzaPremio'),
-                jogoPizzaChancesPostou: val('cfgJogoPizzaChancesPostou'),
+                jogoPizzaChancesIniciais: val('cfgJogoPizzaChancesIniciais'), jogoPizzaChancesPostou: val('cfgJogoPizzaChancesPostou'),
                 comboCronometroAtivo: val('cfgComboCronometroAtivo'),
                 comboCronometroMinutos: val('cfgComboCronometroMinutos'), comboCronometroSegundos: val('cfgComboCronometroSegundos'),
                 comboCronometroTexto: val('cfgComboCronometroTexto'),
