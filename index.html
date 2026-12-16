@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-15l-codigo-ambos-jogos -->
+<!-- PDV-VERSAO: 2026-12-15m-combos-config -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=pdv*/
@@ -5293,6 +5293,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 <button class="tab" onclick="showConfigTab('backup')">Backup</button>
                 <button class="tab" onclick="showConfigTab('seguranca')">Segurança</button>
                 <button class="tab" onclick="showConfigTab('promocoes')">Promoções</button>
+                <button class="tab" onclick="showConfigTab('combos')">🍕 Combos</button>
                 <button class="tab" onclick="showConfigTab('visitas')">📊 Visitas</button>
                 <button class="tab" onclick="showConfigTab('balcao')">🖼️ Balcão</button>
                 <button class="tab" onclick="showConfigTab('atacadoes')">🏪 Atacadões</button>
@@ -5856,6 +5857,54 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         <i class="fas fa-save"></i> Salvar Promoções
                     </button>
                     <p style="color: var(--text-muted); font-size: 12px; margin-top: 10px;">Depois de salvar, toque em "Publicar no Selo10" (aba Cardápio) para o site mudar em cerca de 1 minuto.</p>
+                </div>
+            </div>
+            <!-- Tab Combos -->
+            <div class="tab-content" id="tab-combos">
+                <div class="settings-section">
+                    <div class="settings-title">🍕 Combos</div>
+                    <p style="color: var(--text-muted); font-size: 12px; margin-top: -6px;">Crie combo do jeito que você quiser e edite o Combo Imperdível/Família. Salvar aqui sincroniza com o outro celular e o site atualiza ao vivo em segundos, sem mexer no carrinho de quem já pôs um combo. Combo desativado some do site.</p>
+                    <button type="button" class="btn-primary" style="width:auto;padding:11px 16px;margin:8px 0;" onclick="comboNovoPDV()">➕ Adicionar combo</button>
+                    <div id="combosListaPDV"></div>
+                    <div id="comboEditorPDV" style="display:none;border:2px solid var(--primary);border-radius:14px;padding:14px;margin-top:14px;">
+                        <strong id="comboEditorTituloPDV" style="font-size:16px;display:block;margin-bottom:10px;">Editar combo</strong>
+                        <div class="input-group"><label>Nome do combo</label><input type="text" class="input-field" id="comboEdNome" maxlength="80" placeholder="Ex: Combo Família"></div>
+                        <div class="input-group"><label>Descrição curta</label><input type="text" class="input-field" id="comboEdDescricao" maxlength="140" placeholder="Ex: Pizza Grande + Guaraná 1,5L + Borda Grátis"></div>
+                        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                            <div class="input-group" style="flex:1;min-width:130px;"><label>Preço do combo (R$)</label><input type="text" class="input-field" id="comboEdPreco" inputmode="decimal" placeholder="Ex: 100,00"></div>
+                            <div class="input-group" style="flex:1;min-width:130px;"><label>Preço antigo “de” (R$, opcional)</label><input type="text" class="input-field" id="comboEdPrecoAntigo" inputmode="decimal" placeholder="Ex: 120,00"></div>
+                        </div>
+                        <div class="input-group"><label>Itens inclusos (um por linha)</label><textarea class="input-field" id="comboEdItens" rows="4" placeholder="1 Pizza Grande&#10;1 Guaraná 1,5L&#10;Borda recheada GRÁTIS"></textarea></div>
+                        <div class="input-group"><label>Como o cliente monta</label>
+                            <select class="input-field" id="comboEdTipo" onchange="comboEditorTipoPDV()">
+                                <option value="configuravel">Escolhe sabores da pizza + borda + bebida</option>
+                                <option value="pronto">Combo pronto — adiciona direto no carrinho</option>
+                            </select></div>
+                        <div id="comboEdConfiguravel">
+                            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                                <div class="input-group" style="flex:1;min-width:130px;"><label>Tamanho da pizza</label>
+                                    <select class="input-field" id="comboEdTamanho"><option>Grande</option><option>Média</option><option>Pequena</option></select></div>
+                                <div class="input-group" style="flex:1;min-width:130px;"><label>Até quantos sabores</label>
+                                    <select class="input-field" id="comboEdMaxSabores"><option value="1">1 sabor</option><option value="2">2 sabores</option><option value="3">3 sabores</option></select></div>
+                                <div class="input-group" style="flex:1;min-width:150px;"><label>Só sabores até (R$ grande, 0 = todos)</label><input type="text" class="input-field" id="comboEdPrecoMaxSabor" inputmode="decimal" placeholder="Ex: 80"></div>
+                            </div>
+                            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                                <div class="input-group" style="flex:1;min-width:150px;"><label>Borda</label>
+                                    <select class="input-field" id="comboEdBorda"><option value="gratis">Borda grátis (Catupiry/Cheddar)</option><option value="sem">Sem escolha de borda</option></select></div>
+                                <div class="input-group" style="flex:1;min-width:150px;"><label>Bebida inclusa (vazio = nenhuma)</label><input type="text" class="input-field" id="comboEdBebida" maxlength="60" placeholder="Ex: Guaraná 1,5L"></div>
+                            </div>
+                        </div>
+                        <div class="input-group"><label>Foto (link, opcional)</label><input type="url" class="input-field" id="comboEdFoto" placeholder="https://..."></div>
+                        <div class="input-group"><label>Dias que aparece no site</label>
+                            <div id="comboEdDias" style="display:flex;gap:8px;flex-wrap:wrap;font-size:13px;"></div>
+                        </div>
+                        <div class="input-group"><label>Combo ativo no site</label>
+                            <select class="input-field" id="comboEdAtivo"><option value="sim">Sim — aparece no site</option><option value="nao">Não — escondido</option></select></div>
+                        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
+                            <button type="button" class="btn-primary" style="width:auto;padding:11px 18px;" onclick="comboSalvarPDV()">💾 Salvar combo</button>
+                            <button type="button" class="btn-primary" style="width:auto;padding:11px 18px;background:var(--surface-light);color:var(--text);" onclick="comboEditorFecharPDV()">Cancelar</button>
+                        </div>
+                    </div>
                 </div>
             </div>
             <!-- Tab Visitas (estatísticas do Selo10) -->
@@ -7795,7 +7844,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 if (!configAtual.ok && configAtual.status !== 404) { msg('Cardápio publicado, mas as taxas não foram: ' + ghErroLegivel(configAtual.status), true); return; }
                 var baseConfig = (configAtual.ok && configAtual.dados && typeof configAtual.dados === 'object' && !Array.isArray(configAtual.dados)) ? configAtual.dados : {};
                 var cfgSelo10 = garantirSelo10Config();
-                var configConteudo = JSON.stringify(Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: taxasEntregaParaPublicarPDV(), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, conviteAtivo: cfgSelo10.conviteAtivo !== false, convitePercentual: cfgSelo10.convitePercentual, jogoGuaranaAtivo: cfgSelo10.jogoGuaranaAtivo !== false, jogoGuaranaTempoAlvo: cfgSelo10.jogoGuaranaTempoAlvo, jogoGuaranaTolerancia: cfgSelo10.jogoGuaranaTolerancia, jogoGuaranaPremio: cfgSelo10.jogoGuaranaPremio, jogoGuaranaChancesAvaliacao: cfgSelo10.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: cfgSelo10.jogoGuaranaChancesPostou, jogoPizzaAtivo: cfgSelo10.jogoPizzaAtivo !== false, jogoPizzaTempoAlvo: cfgSelo10.jogoPizzaTempoAlvo, jogoPizzaTolerancia: cfgSelo10.jogoPizzaTolerancia, jogoPizzaPremio: cfgSelo10.jogoPizzaPremio, jogoPizzaChancesPostou: cfgSelo10.jogoPizzaChancesPostou, comboCronometroAtivo: cfgSelo10.comboCronometroAtivo !== false, comboCronometroSegundos: cfgSelo10.comboCronometroSegundos, comboCronometroTexto: cfgSelo10.comboCronometroTexto, selfieAtiva: cfgSelo10.selfieAtiva !== false, selfieHoraInicio: cfgSelo10.selfieHoraInicio, selfieHoraFim: cfgSelo10.selfieHoraFim, selfiePremio: cfgSelo10.selfiePremio, selfieInstagram: cfgSelo10.selfieInstagram, vozAtivo: cfgSelo10.vozAtivo !== false, vozTexto: cfgSelo10.vozTexto, mostrarHorarioAgendado: cfgSelo10.mostrarHorarioAgendado !== false, bloquearEventoHorario: cfgSelo10.bloquearEventoHorario !== false, botoesFlutuantes: normalizarBotoesFlutuantesPDV(cfgSelo10.botoesFlutuantes), promoTresSaboresFora: promoTresForaPublicaPDV(), linkSiteWhatsAtivo: linkSiteWhatsPublicoPDV().linkSiteWhatsAtivo, linkSiteWhatsTexto: linkSiteWhatsPublicoPDV().linkSiteWhatsTexto, linkSiteWhatsUrl: linkSiteWhatsPublicoPDV().linkSiteWhatsUrl, avaliacaoGoogleAtivo: avaliacaoGooglePublicoPDV().avaliacaoGoogleAtivo, avaliacaoGoogleTexto: avaliacaoGooglePublicoPDV().avaliacaoGoogleTexto, avaliacaoGoogleUrl: avaliacaoGooglePublicoPDV().avaliacaoGoogleUrl, bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) }), null, 2) + '\n';
+                var configConteudo = JSON.stringify(Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: taxasEntregaParaPublicarPDV(), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, conviteAtivo: cfgSelo10.conviteAtivo !== false, convitePercentual: cfgSelo10.convitePercentual, jogoGuaranaAtivo: cfgSelo10.jogoGuaranaAtivo !== false, jogoGuaranaTempoAlvo: cfgSelo10.jogoGuaranaTempoAlvo, jogoGuaranaTolerancia: cfgSelo10.jogoGuaranaTolerancia, jogoGuaranaPremio: cfgSelo10.jogoGuaranaPremio, jogoGuaranaChancesAvaliacao: cfgSelo10.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: cfgSelo10.jogoGuaranaChancesPostou, jogoPizzaAtivo: cfgSelo10.jogoPizzaAtivo !== false, jogoPizzaTempoAlvo: cfgSelo10.jogoPizzaTempoAlvo, jogoPizzaTolerancia: cfgSelo10.jogoPizzaTolerancia, jogoPizzaPremio: cfgSelo10.jogoPizzaPremio, jogoPizzaChancesPostou: cfgSelo10.jogoPizzaChancesPostou, comboCronometroAtivo: cfgSelo10.comboCronometroAtivo !== false, comboCronometroSegundos: cfgSelo10.comboCronometroSegundos, comboCronometroTexto: cfgSelo10.comboCronometroTexto, combos: normalizarCombosPDV(cfgSelo10.combos), selfieAtiva: cfgSelo10.selfieAtiva !== false, selfieHoraInicio: cfgSelo10.selfieHoraInicio, selfieHoraFim: cfgSelo10.selfieHoraFim, selfiePremio: cfgSelo10.selfiePremio, selfieInstagram: cfgSelo10.selfieInstagram, vozAtivo: cfgSelo10.vozAtivo !== false, vozTexto: cfgSelo10.vozTexto, mostrarHorarioAgendado: cfgSelo10.mostrarHorarioAgendado !== false, bloquearEventoHorario: cfgSelo10.bloquearEventoHorario !== false, botoesFlutuantes: normalizarBotoesFlutuantesPDV(cfgSelo10.botoesFlutuantes), promoTresSaboresFora: promoTresForaPublicaPDV(), linkSiteWhatsAtivo: linkSiteWhatsPublicoPDV().linkSiteWhatsAtivo, linkSiteWhatsTexto: linkSiteWhatsPublicoPDV().linkSiteWhatsTexto, linkSiteWhatsUrl: linkSiteWhatsPublicoPDV().linkSiteWhatsUrl, avaliacaoGoogleAtivo: avaliacaoGooglePublicoPDV().avaliacaoGoogleAtivo, avaliacaoGoogleTexto: avaliacaoGooglePublicoPDV().avaliacaoGoogleTexto, avaliacaoGoogleUrl: avaliacaoGooglePublicoPDV().avaliacaoGoogleUrl, bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) }), null, 2) + '\n';
                 var b64c = btoa(unescape(encodeURIComponent(configConteudo)));
                 var rc = await ghPutArquivo('config.json', b64c, 'Atualizar taxas de entrega pelo PDV', configAtual.ok ? configAtual.sha : null);
                 if (!rc.ok) { msg('Cardápio publicado, mas as taxas não foram: ' + ghErroLegivel(rc.status), true); return; }
@@ -10045,6 +10094,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 jogoPizzaChancesPostou: c.jogoPizzaChancesPostou,
                 comboCronometroAtivo: c.comboCronometroAtivo !== false, comboCronometroSegundos: c.comboCronometroSegundos,
                 comboCronometroTexto: c.comboCronometroTexto,
+                combos: normalizarCombosPDV(c.combos),
                 selfieAtiva: c.selfieAtiva !== false, selfieHoraInicio: c.selfieHoraInicio,
                 selfieHoraFim: c.selfieHoraFim, selfiePremio: c.selfiePremio, selfieInstagram: c.selfieInstagram,
                 vozAtivo: c.vozAtivo !== false, vozTexto: c.vozTexto,
@@ -10275,7 +10325,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-15l-codigo-ambos-jogos';
+        var PDV_VERSAO_ATUAL = '2026-12-15m-combos-config';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -12651,6 +12701,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (tabName === 'financeiro') loadFinanceData();
             if (tabName === 'promocoes') { preencherConfigSelo10(); try { renderSimuladorCupomPDV(true); } catch (e) {} try { carregarCreditosConvitePDV(false); } catch (e) {} }
             if (tabName === 'visitas') { try { carregarEstatisticasVisitasPDV(); } catch (e) {} }
+            if (tabName === 'combos') { try { renderCombosConfigPDV(); } catch (e) {} }
             if (tabName === 'balcao') { try { balcaoRender(); } catch (e) {} }
             if (tabName === 'atacadoes') { try { renderAtacadoesPDV(); } catch (e) {} }
             if (tabName === 'seguranca' || tabName === 'taxas') { try { renderMotoboysConfig(); } catch (e) {} }
@@ -13182,8 +13233,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             return {
                 tradicionais: tradicionais, chef: chef, doces: doces, bordas: bordas, bebidas: bebidas,
                 bordasGrupos: bordasGrupos, bebidasGrupos: bebidasGrupos, beneficios: beneficios,
-                comboAtivo: c.comboAtivo !== false,
-                comboPreco: (typeof c.comboPreco === 'number' && c.comboPreco > 0) ? c.comboPreco : 100,
+                comboAtivo: (function(){ var l=normalizarCombosPDV(c.combos); return l.some(function(x){return x.ativo!==false;}); })(),
+                comboPreco: (function(){ var l=normalizarCombosPDV(c.combos).filter(function(x){return x.ativo!==false;}); return l.length ? l[0].preco : 100; })(),
                 promocaoAtiva: c.promocaoAtiva !== false && (function() {
                     var foraBalcao = normalizarPromoTresForaPDV(c.promoTresSaboresFora);
                     var elegiveisBalcao = cardapio.filter(function(p) {
@@ -16635,6 +16686,120 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             };
         }
         window._testeAvaliacaoGooglePDV = { padrao: avaliacaoGooglePadraoPDV, publico: avaliacaoGooglePublicoPDV };
+
+        // ===== Combos (Config > Combos) =====
+        // Lista editavel pelo Bruno: Combo Imperdivel/Familia e o
+        // primeiro; pode adicionar/editar/desativar/excluir. Sobe
+        // em selo10Site/config.combos e o site aplica ao vivo.
+        function comboPadraoPDV() {
+            return { id: 'combo-familia', nome: 'Combo Família', descricao: 'Pizza Grande + Guaraná 1,5L + Borda Grátis', preco: 100, precoAntigo: 120,
+                itens: ['1 Pizza Grande (sabores até R$ 80,00*)', '1 Guaraná 1,5L', 'Borda Recheada GRÁTIS (Catupiry ou Cheddar)', 'Entrega rápida na sua casa'],
+                tipo: 'configuravel', tamanho: 'Grande', maxSabores: 3, precoMaxSabor: 80, borda: 'gratis', bebida: 'Guaraná 1,5L',
+                foto: 'imagens/foto-todas.jpg', dias: [0,1,2,3,4,5,6], ativo: true };
+        }
+        function normalizarCombosPDV(lista) {
+            if (!Array.isArray(lista)) return [comboPadraoPDV()];
+            var vistos = {}, out = [];
+            lista.forEach(function (x, i) {
+                if (!x || typeof x !== 'object') return;
+                var nome = String(x.nome || '').trim().slice(0, 80); if (!nome) return;
+                var preco = Number(String(x.preco).replace(',', '.')); if (!isFinite(preco) || preco <= 0) return;
+                var id = String(x.id || ('combo-' + (i + 1))).replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 60) || ('combo-' + (i + 1));
+                if (vistos[id]) id = id + '-' + (i + 1); vistos[id] = true;
+                var antigo = Number(String(x.precoAntigo == null ? '' : x.precoAntigo).replace(',', '.'));
+                var itens = Array.isArray(x.itens) ? x.itens : String(x.itens || '').split(/\n/);
+                itens = itens.map(function (t) { return String(t || '').trim().slice(0, 120); }).filter(Boolean).slice(0, 12);
+                var dias = Array.isArray(x.dias) ? x.dias.map(Number).filter(function (d) { return d >= 0 && d <= 6 && Math.floor(d) === d; }) : [0,1,2,3,4,5,6];
+                dias = dias.filter(function (d, j) { return dias.indexOf(d) === j; });
+                var maxS = parseInt(x.maxSabores, 10); if (!(maxS >= 1 && maxS <= 3)) maxS = 3;
+                var pMax = Number(String(x.precoMaxSabor == null ? 0 : x.precoMaxSabor).replace(',', '.')); if (!isFinite(pMax) || pMax < 0) pMax = 0;
+                out.push({ id: id, nome: nome, descricao: String(x.descricao || '').trim().slice(0, 140),
+                    preco: Math.round(preco * 100) / 100, precoAntigo: (isFinite(antigo) && antigo > preco) ? Math.round(antigo * 100) / 100 : 0,
+                    itens: itens, tipo: x.tipo === 'pronto' ? 'pronto' : 'configuravel',
+                    tamanho: ['Grande','Média','Pequena'].indexOf(x.tamanho) >= 0 ? x.tamanho : 'Grande',
+                    maxSabores: maxS, precoMaxSabor: pMax, borda: x.borda === 'sem' ? 'sem' : 'gratis',
+                    bebida: String(x.bebida || '').trim().slice(0, 60), foto: String(x.foto || '').trim().slice(0, 500),
+                    dias: dias, ativo: x.ativo !== false });
+            });
+            return out;
+        }
+        var comboEditandoIdPDV = null;
+        function combosPDV() { var c = garantirSelo10Config(); return c.combos; }
+        function comboEscPDV(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (ch) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[ch]; }); }
+        function comboPrecoFmtPDV(v) { return 'R$ ' + Number(v || 0).toFixed(2).replace('.', ','); }
+        function renderCombosConfigPDV() {
+            var el = document.getElementById('combosListaPDV'); if (!el) return;
+            var lista = combosPDV();
+            if (!lista.length) { el.innerHTML = '<p style="color:var(--text-muted);font-size:13px;">Nenhum combo. Toque em Adicionar combo.</p>'; return; }
+            var diasNome = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+            el.innerHTML = lista.map(function (x) {
+                return '<div style="border:1px solid var(--surface-light);border-radius:12px;padding:12px;margin:10px 0;' + (x.ativo ? '' : 'opacity:.55;') + '">'
+                    + '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><strong>🍕 ' + comboEscPDV(x.nome) + '</strong><strong>' + comboPrecoFmtPDV(x.preco) + '</strong></div>'
+                    + '<div style="font-size:12px;color:var(--text-muted);margin:4px 0;">' + comboEscPDV(x.descricao || x.itens.join(' + ')) + '<br>'
+                    + (x.tipo === 'pronto' ? 'Combo pronto' : 'Cliente escolhe sabores/borda/bebida') + ' • ' + (x.dias.length === 7 ? 'todos os dias' : x.dias.map(function(d){return diasNome[d];}).join(', ')) + ' • ' + (x.ativo ? '✅ ativo no site' : '⏸️ desativado') + '</div>'
+                    + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">'
+                    + '<button type="button" class="btn-primary" style="width:auto;padding:8px 12px;" onclick="comboEditarPDV(\'' + x.id + '\')">✏️ Editar</button>'
+                    + '<button type="button" class="btn-primary" style="width:auto;padding:8px 12px;background:var(--surface-light);color:var(--text);" onclick="comboAlternarPDV(\'' + x.id + '\')">' + (x.ativo ? '⏸️ Desativar' : '▶️ Ativar') + '</button>'
+                    + '<button type="button" class="btn-primary" style="width:auto;padding:8px 12px;background:var(--danger);" onclick="comboExcluirPDV(\'' + x.id + '\')">🗑️ Excluir</button>'
+                    + '</div></div>';
+            }).join('');
+        }
+        function comboEditorTipoPDV() {
+            var t = document.getElementById('comboEdTipo'); var box = document.getElementById('comboEdConfiguravel');
+            if (box) box.style.display = (t && t.value === 'pronto') ? 'none' : '';
+        }
+        function comboEditorAbrirPDV(x, titulo) {
+            comboEditandoIdPDV = x ? x.id : null;
+            var set = function (id, v) { var e = document.getElementById(id); if (e) e.value = v; };
+            document.getElementById('comboEditorTituloPDV').textContent = titulo;
+            set('comboEdNome', x ? x.nome : ''); set('comboEdDescricao', x ? x.descricao : '');
+            set('comboEdPreco', x ? String(x.preco).replace('.', ',') : ''); set('comboEdPrecoAntigo', x && x.precoAntigo ? String(x.precoAntigo).replace('.', ',') : '');
+            set('comboEdItens', x ? x.itens.join('\n') : ''); set('comboEdTipo', x ? x.tipo : 'configuravel');
+            set('comboEdTamanho', x ? x.tamanho : 'Grande'); set('comboEdMaxSabores', x ? x.maxSabores : 3);
+            set('comboEdPrecoMaxSabor', x ? x.precoMaxSabor : 0); set('comboEdBorda', x ? x.borda : 'gratis');
+            set('comboEdBebida', x ? x.bebida : ''); set('comboEdFoto', x ? x.foto : ''); set('comboEdAtivo', !x || x.ativo ? 'sim' : 'nao');
+            var dias = x ? x.dias : [0,1,2,3,4,5,6]; var nomes = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+            document.getElementById('comboEdDias').innerHTML = nomes.map(function (n, d) {
+                return '<label style="display:flex;align-items:center;gap:4px;"><input type="checkbox" class="comboEdDia" value="' + d + '"' + (dias.indexOf(d) >= 0 ? ' checked' : '') + ' style="width:17px;height:17px;">' + n + '</label>';
+            }).join('');
+            comboEditorTipoPDV();
+            var ed = document.getElementById('comboEditorPDV'); ed.style.display = '';
+            try { ed.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+        }
+        function comboNovoPDV() { comboEditorAbrirPDV(null, '➕ Novo combo'); }
+        function comboEditarPDV(id) { var x = combosPDV().filter(function (c) { return c.id === id; })[0]; if (x) comboEditorAbrirPDV(x, '✏️ Editar ' + x.nome); }
+        function comboEditorFecharPDV() { comboEditandoIdPDV = null; var ed = document.getElementById('comboEditorPDV'); if (ed) ed.style.display = 'none'; }
+        function comboSalvarPDV() {
+            var val = function (id) { var e = document.getElementById(id); return e ? e.value : ''; };
+            var nome = val('comboEdNome').trim(); if (nome.length < 2) { showToast('Dê um nome ao combo', 'error'); return; }
+            var preco = parseFloat(val('comboEdPreco').replace(/\./g, '').replace(',', '.'));
+            if (isNaN(preco) || preco <= 0) { showToast('Preço do combo inválido', 'error'); return; }
+            var dias = Array.prototype.map.call(document.querySelectorAll('.comboEdDia:checked'), function (e) { return Number(e.value); });
+            if (!dias.length) { showToast('Marque pelo menos um dia', 'error'); return; }
+            var c = garantirSelo10Config(); var lista = normalizarCombosPDV(c.combos);
+            var novo = normalizarCombosPDV([{ id: comboEditandoIdPDV || ('combo-' + Date.now().toString(36)), nome: nome,
+                descricao: val('comboEdDescricao'), preco: preco, precoAntigo: val('comboEdPrecoAntigo'),
+                itens: val('comboEdItens').split(/\n/), tipo: val('comboEdTipo'), tamanho: val('comboEdTamanho'),
+                maxSabores: val('comboEdMaxSabores'), precoMaxSabor: val('comboEdPrecoMaxSabor'), borda: val('comboEdBorda'),
+                bebida: val('comboEdBebida'), foto: val('comboEdFoto'), dias: dias, ativo: val('comboEdAtivo') === 'sim' }])[0];
+            if (!novo) { showToast('Confira nome e preço do combo', 'error'); return; }
+            var idx = -1; lista.forEach(function (x, i) { if (x.id === novo.id) idx = i; });
+            if (idx >= 0) lista[idx] = novo; else lista.push(novo);
+            c.combos = lista; saveData(); renderCombosConfigPDV(); comboEditorFecharPDV();
+            showToast('🍕 Combo salvo! O site atualiza ao vivo em segundos.');
+        }
+        function comboAlternarPDV(id) {
+            var c = garantirSelo10Config(); c.combos = normalizarCombosPDV(c.combos).map(function (x) { if (x.id === id) x.ativo = !x.ativo; return x; });
+            saveData(); renderCombosConfigPDV(); showToast('Combo atualizado! O site muda ao vivo em segundos.');
+        }
+        function comboExcluirPDV(id) {
+            var x = combosPDV().filter(function (c) { return c.id === id; })[0]; if (!x) return;
+            showConfirm('Excluir combo?', 'Excluir "' + x.nome + '"? Ele some do site. Quem já pôs no carrinho não perde o combo.', function () {
+                var c = garantirSelo10Config(); c.combos = normalizarCombosPDV(c.combos).filter(function (y) { return y.id !== id; });
+                saveData(); renderCombosConfigPDV(); comboEditorFecharPDV(); showToast('Combo excluído');
+            });
+        }
+        window._testeCombosPDV = { normalizar: normalizarCombosPDV, padrao: comboPadraoPDV };
         function selo10ConfigPadrao() {
             return {
                 whatsappNumero: '61999969637',
@@ -16678,6 +16843,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             var c = state.config.selo10;
             Object.keys(padrao).forEach(function(k){ if (c[k] === undefined || c[k] === null) c[k] = padrao[k]; });
             c.botoesFlutuantes = normalizarBotoesFlutuantesPDV(c.botoesFlutuantes);
+            c.combos = normalizarCombosPDV(c.combos);
             c.promoTresSaboresFora = normalizarPromoTresForaPDV(c.promoTresSaboresFora);
             if (typeof c.linkSiteWhatsAtivo !== 'boolean') c.linkSiteWhatsAtivo = true;
             if (typeof c.linkSiteWhatsTexto !== 'string' || !c.linkSiteWhatsTexto.trim()) c.linkSiteWhatsTexto = '🍕 Peça pelo nosso cardápio digital:';
@@ -16706,6 +16872,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (typeof dados.bloquearEventoHorario === 'boolean') c.bloquearEventoHorario = dados.bloquearEventoHorario;
             if (typeof dados.vozTexto === 'string' && dados.vozTexto.trim()) c.vozTexto = dados.vozTexto.trim().slice(0, 120);
             if (dados.botoesFlutuantes && typeof dados.botoesFlutuantes === 'object') c.botoesFlutuantes = normalizarBotoesFlutuantesPDV(dados.botoesFlutuantes);
+            if (dados.combos !== undefined) { c.combos = normalizarCombosPDV(dados.combos); try { renderCombosConfigPDV(); } catch (e) {} }
             if (dados.promoTresSaboresFora !== undefined) c.promoTresSaboresFora = normalizarPromoTresForaPDV(dados.promoTresSaboresFora);
             if (typeof dados.linkSiteWhatsAtivo === 'boolean') c.linkSiteWhatsAtivo = dados.linkSiteWhatsAtivo;
             if (typeof dados.linkSiteWhatsTexto === 'string' && dados.linkSiteWhatsTexto.trim()) c.linkSiteWhatsTexto = dados.linkSiteWhatsTexto.replace(/%0A/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
