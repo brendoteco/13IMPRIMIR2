@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-15k-codigo-estrelas-guardado -->
+<!-- PDV-VERSAO: 2026-12-15l-codigo-ambos-jogos -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=pdv*/
@@ -4369,7 +4369,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         <div id="presencaFaixa" style="display:none;" onclick="alternarResumoPresencaPDV()" role="button" title="Toque para ver o resumo de visitas"></div>
         <div id="presencaResumo" style="display:none;"></div>
         <div id="pedidosEstrelasPDV" style="display:none;position:sticky;top:calc(var(--fixo-sticky-top, 71px) + 8px);z-index:960;background:#7a4d00;color:#fff;border:2px solid #f5b041;border-radius:12px;padding:12px 14px;margin-bottom:12px;"></div>
-        <button type="button" id="pedidosEstrelasGuardadoPDV" aria-label="Pedidos de código 5 estrelas guardados — tocar para abrir" title="Pedidos de código 5 estrelas guardados — tocar para abrir" onclick="reabrirPedidosEstrelasPDV()" style="display:none;position:fixed;right:14px;bottom:96px;z-index:961;width:62px;height:62px;border-radius:50%;border:3px solid #f5b041;background:#7a4d00;color:#fff;font-size:26px;font-weight:800;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,0.45);padding:0;">⭐<span id="pedidosEstrelasGuardadoQtdPDV" style="position:absolute;top:-6px;right:-6px;min-width:24px;height:24px;line-height:24px;border-radius:12px;background:#e74c3c;color:#fff;font-size:14px;font-weight:800;padding:0 5px;box-sizing:border-box;">0</span></button>
+        <button type="button" id="pedidosEstrelasGuardadoPDV" aria-label="Pedidos de código ao atendente guardados — tocar para abrir" title="Pedidos de código ao atendente guardados — tocar para abrir" onclick="reabrirPedidosEstrelasPDV()" style="display:none;position:fixed;right:14px;bottom:96px;z-index:961;width:62px;height:62px;border-radius:50%;border:3px solid #f5b041;background:#7a4d00;color:#fff;font-size:26px;font-weight:800;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,0.45);padding:0;">⭐<span id="pedidosEstrelasGuardadoQtdPDV" style="position:absolute;top:-6px;right:-6px;min-width:24px;height:24px;line-height:24px;border-radius:12px;background:#e74c3c;color:#fff;font-size:14px;font-weight:800;padding:0 5px;box-sizing:border-box;">0</span></button>
         <div id="motoboyFaixa" style="display:none;align-items:center;gap:8px;justify-content:space-between;background:#2E5A88;color:#fff;font-weight:700;font-size:14px;padding:10px 14px;margin-bottom:12px;border-radius:10px;"><span id="motoboyFaixaTexto">🛵 Motoboy a caminho</span><button onclick="dispensarFaixaMotoboy()" style="background:transparent;color:#fff;border:1px solid #fff;border-radius:8px;padding:6px 10px;font-weight:800;cursor:pointer;">✕</button></div>
         <div id="comandasSyncAviso" style="display:none;background:#B9770E;color:#fff;font-weight:700;font-size:13px;padding:10px 14px;margin-bottom:12px;border-radius:10px;">🔄 Sincronizando comandas com os outros celulares…</div>
         <div id="firebaseAlerta" style="display:none;position:sticky;top:calc(var(--fixo-sticky-top, 71px) + var(--presenca-faixa-h, 0px) + var(--presenca-painel-h, 0px) + 12px);z-index:950;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap;background:#C0392B;color:#fff;font-weight:700;font-size:14px;padding:10px 14px;margin-bottom:12px;"><span id="firebaseAlertaTexto" style="min-width:0;flex:1 1 auto;">⚠️ Pedido aguardando impressora</span> <span style="display:flex;gap:8px;flex-shrink:0;"><button onclick="tentarImprimirPendentesFirebase()" style="background:#fff;color:#C0392B;border:none;border-radius:8px;padding:8px 12px;font-weight:800;cursor:pointer;">🖨️ Tentar imprimir agora</button> <button onclick="document.getElementById('firebaseAlerta').style.display='none'" style="background:transparent;color:#fff;border:1px solid #fff;border-radius:8px;padding:8px 10px;font-weight:800;cursor:pointer;">✕</button></span></div>
@@ -10275,7 +10275,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-15k-codigo-estrelas-guardado';
+        var PDV_VERSAO_ATUAL = '2026-12-15l-codigo-ambos-jogos';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -14659,19 +14659,39 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             } catch (e) {}
         }
 
-        // ---- Pedidos de código 5 estrelas (Selo10 -> PDV) ----
-        // Cliente pede no jogo; aqui notifica, Bruno confere no
-        // Google, gera o código e envia no WhatsApp do cliente.
+        // ---- Pedidos de código ao atendente (Selo10 -> PDV) ----
+        // 5 estrelas (Guaraná) e Postou (Guaraná e Pizza): cliente
+        // pede no jogo; aqui notifica, Bruno confere (Google ou
+        // Instagram), gera o código do tipo certo e envia no
+        // WhatsApp do cliente. Mesmo nó para os três pedidos.
         var PEDIDOS_ESTRELAS_NODE = 'pedidosCodigoEstrelas';
         var pedidosEstrelasAtual = null;
         var pedidosEstrelasIdsConhecidos = null;
         var pedidosEstrelasGerando = {};
         var pedidosEstrelasGuardado = false;
+        function infoPedidoCodigoPDV(pedido) {
+            var tipoCodigo = (pedido && pedido.tipoCodigo) || '';
+            if (!TIPOS_CODIGO_BONUS_JOGO_PDV[tipoCodigo]) {
+                // Pedido antigo, sem tipoCodigo: pelo tipo/jogo.
+                if (pedido && pedido.tipo === 'postouInstagram') tipoCodigo = pedido.jogo === 'pizza' ? 'pizzaPostou' : 'guaranaPostou';
+                else tipoCodigo = 'liberacao';
+            }
+            var infos = {
+                liberacao: { emoji: '⭐', titulo: 'código de 5 estrelas no Google', jogoNome: 'Jogo do Guaraná', conferir: 'Confira as 5 estrelas no Google e envie o código.', agradecimento: '⭐ Obrigado pelas 5 estrelas no Google!' },
+                guaranaPostou: { emoji: '📸', titulo: 'código Postou, Marcou, Ganhou', jogoNome: 'Jogo do Guaraná', conferir: 'Confira a postagem no Instagram marcando a pizzaria e envie o código.', agradecimento: '📸 Obrigado por postar e marcar a gente no Instagram!' },
+                pizzaPostou: { emoji: '📸', titulo: 'código Postou, Marcou, Ganhou', jogoNome: 'Jogo da Pizza Grátis', conferir: 'Confira a postagem no Story marcando a pizzaria e envie o código.', agradecimento: '📸 Obrigado por compartilhar e marcar a gente no Story!' }
+            };
+            var info = infos[tipoCodigo];
+            info.tipoCodigo = tipoCodigo;
+            info.chances = TIPOS_CODIGO_BONUS_JOGO_PDV[tipoCodigo].chances;
+            return info;
+        }
         function linkWhatsAppCodigoEstrelasPDV(pedido, codigo) {
             var tel = String((pedido && pedido.telefone) || '').replace(/\D/g, '');
             if (tel.length === 10 || tel.length === 11) tel = '55' + tel;
             var nome = String((pedido && pedido.nome) || '').trim();
-            var texto = 'Olá' + (nome ? ', ' + nome : '') + '! ⭐ Obrigado pelas 5 estrelas no Google! Seu código para ganhar +2 chances no Jogo do Guaraná é: ' + codigo + ' — digite ele no site, na tela do jogo, para liberar suas chances. Boa sorte! 🎮🍕';
+            var info = infoPedidoCodigoPDV(pedido);
+            var texto = 'Olá' + (nome ? ', ' + nome : '') + '! ' + info.agradecimento + ' Seu código para ganhar +' + info.chances + ' chances no ' + info.jogoNome + ' é: ' + codigo + ' — digite ele no site, na tela do jogo, para liberar suas chances. Boa sorte! 🎮🍕';
             return 'https://wa.me/' + tel + '?text=' + encodeURIComponent(texto);
         }
         function guardarPedidosEstrelasPDV(ev) {
@@ -14718,15 +14738,16 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             el.title = 'Tocar para guardar e não atrapalhar as vendas';
             el.onclick = guardarPedidosEstrelasPDV;
             var html = '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">' +
-                '<div style="font-weight:800;font-size:16px;margin-bottom:8px;">⭐ Cliente pedindo código de 5 estrelas no Google (' + pendentes.length + ')</div>' +
+                '<div style="font-weight:800;font-size:16px;margin-bottom:8px;">🎮 Cliente pedindo código ao atendente (' + pendentes.length + ')</div>' +
                 '<button type="button" style="flex:none;background:rgba(0,0,0,0.35);color:#fff;border:1px solid #f5b041;border-radius:8px;padding:8px 10px;font-weight:800;cursor:pointer;" onclick="guardarPedidosEstrelasPDV()">📌 Guardar</button></div>' +
                 '<div style="font-size:12px;opacity:0.9;margin-bottom:8px;">Ocupado com venda? Toque na notificação ou em Guardar: ela vira a bolinha ⭐ no canto. Toque na bolinha para abrir de volta e confirmar.</div>';
             pendentes.forEach(function(id) {
                 var p = dados[id] || {};
                 var quando = p.criadoEm ? (diaBrasiliaDeData(Number(p.criadoEm)).split('-').reverse().join('/') + ' ' + horaBrasiliaDeData(Number(p.criadoEm))) : '';
+                var infoP = infoPedidoCodigoPDV(p);
                 html += '<div style="background:rgba(0,0,0,0.25);border-radius:10px;padding:10px 12px;margin-bottom:8px;">' +
                     '<div style="font-size:15px;"><b>' + escapeHtml(p.nome || 'Cliente') + '</b> · ' + escapeHtml(p.telefone || '') + '</div>' +
-                    '<div style="font-size:13px;opacity:0.9;">Jogo do Guaraná · pediu em ' + escapeHtml(quando) + '. Confira as 5 estrelas no Google e envie o código.</div>';
+                    '<div style="font-size:13px;opacity:0.9;">' + infoP.emoji + ' ' + escapeHtml(infoP.titulo) + ' · ' + escapeHtml(infoP.jogoNome) + ' · pediu em ' + escapeHtml(quando) + '. ' + escapeHtml(infoP.conferir) + '</div>';
                 if (p.status === 'codigoGerado' && p.codigo) {
                     html += '<div style="font-size:20px;font-weight:800;letter-spacing:2px;margin:8px 0;">Código: ' + escapeHtml(p.codigo) + '</div>' +
                         '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
@@ -14734,7 +14755,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         '<button type="button" style="background:transparent;color:#fff;border:1px solid #fff;border-radius:8px;padding:10px 14px;font-weight:700;cursor:pointer;" onclick="marcarPedidoEstrelasAtendidoPDV(\'' + id + '\')">Já enviei / dispensar</button></div>';
                 } else {
                     html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">' +
-                        '<button type="button" style="background:#fff;color:#7a4d00;border:none;border-radius:8px;padding:10px 14px;font-weight:800;cursor:pointer;" onclick="gerarCodigoEstrelasPDV(\'' + id + '\')">⭐ Gerar código</button>' +
+                        '<button type="button" style="background:#fff;color:#7a4d00;border:none;border-radius:8px;padding:10px 14px;font-weight:800;cursor:pointer;" onclick="gerarCodigoEstrelasPDV(\'' + id + '\')"">' + infoP.emoji + ' Gerar código</button>' +
                         '<button type="button" style="background:transparent;color:#fff;border:1px solid #fff;border-radius:8px;padding:10px 14px;font-weight:700;cursor:pointer;" onclick="marcarPedidoEstrelasAtendidoPDV(\'' + id + '\')">Dispensar</button></div>';
                 }
                 html += '</div>';
@@ -14756,7 +14777,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 return atual;
             }).then(function(res) {
                 if (!res || !res.committed) { showToast('Esse pedido já foi atendido em outro aparelho.', 'error'); return null; }
-                return registrarCodigoBonusEmitidoPDV(db, JOGOS_CODIGOS_NODE, 'liberacao', gerarCodigoBonusAleatorioPDV, hashSenhaPDV, function() { return Date.now(); });
+                return registrarCodigoBonusEmitidoPDV(db, JOGOS_CODIGOS_NODE, infoPedidoCodigoPDV(pedido).tipoCodigo, gerarCodigoBonusAleatorioPDV, hashSenhaPDV, function() { return Date.now(); });
             }).then(function(res) {
                 if (!res) return;
                 if (!res.ok) {
@@ -14764,7 +14785,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     showToast('Não consegui gerar o código — confira a internet e tente de novo.', 'error');
                     return;
                 }
-                salvarCodigoBonusGeradoPDV({ codigo: res.codigo, tipo: 'liberacao', geradoEm: Date.now() });
+                salvarCodigoBonusGeradoPDV({ codigo: res.codigo, tipo: res.tipo || infoPedidoCodigoPDV(pedido).tipoCodigo, geradoEm: Date.now() });
                 return db.ref(PEDIDOS_ESTRELAS_NODE + '/' + id).update({ status: 'codigoGerado', codigo: res.codigo, codigoGeradoEm: Date.now() }).then(function() {
                     showToast('✅ Código gerado! Agora toque em Enviar no WhatsApp do cliente.');
                 });
@@ -14804,7 +14825,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         // Pedido novo volta a aparecer mesmo se estava guardado.
                         pedidosEstrelasGuardado = false;
                         biparAlertaFirebase(novos.length === 1 ? 1 : undefined);
-                        showToast('⭐ Cliente pedindo código de 5 estrelas no Google!');
+                        showToast('🎮 Cliente pedindo código ao atendente!');
                     }
                 }
                 pedidosEstrelasAtual = dados;
