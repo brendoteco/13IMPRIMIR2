@@ -1,6 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-22-loja-dias -->
-<html lang="pt-BR">
+<!-- PDV-VERSAO:2026-12-24-video-sempre-leve<html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=pdv*/
 (function(){var SYS='pdv',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
@@ -11073,7 +11072,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-22-loja-dias';
+        var PDV_VERSAO_ATUAL = '2026-12-24-video-sempre-leve';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -11581,86 +11580,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             fetch(location.pathname + '?vcheck=' + Date.now(), { cache: 'no-store', headers: { Range: 'bytes=0-2047' } })
                 .then(function(r) { return r.text(); })
                 .then(function(t) {
-                    var m = t.match(/PDV-VERSAO:\s*([A-Za-z0-9._-]+)/);
-                    if (!m || m[1] === PDV_VERSAO_ATUAL) return;
-                    try { if (sessionStorage.getItem(pdvSyncPrefixo() + 'pdv_versao_tentou') === m[1]) return; } catch (e) {}
-                    if (state.pedidoEmAndamento && state.pedidoEmAndamento.ativo) return;
-                    var el = document.activeElement;
-                    if (el && /input|textarea|select/i.test(el.tagName || '')) return;
-                    try { sessionStorage.setItem(pdvSyncPrefixo() + 'pdv_versao_tentou', m[1]); } catch (e) {}
-                    try { saveData(); } catch (e) {}
-                    try { showToast('🔄 Atualizando o PDV para a versão nova…'); } catch (e) {}
-                    setTimeout(function() { try { var u = new URL(location.href); u.searchParams.set('atualiza', m[1]); location.replace(u.href); } catch (e) { location.reload(); } }, 800);
-                }).catch(function() {});
-        }
-        function iniciarComandasSync() {
-            if (!comandasSync.iniciouEm) comandasSync.iniciouEm = Date.now();
-            if (!comandasSync.ouvindo) {
-                var db = null;
-                try { db = firebaseAppPDV(); } catch (e) { db = null; }
-                if (!db) {
-                    // Antes: desistia para sempre em silêncio. Agora
-                    // avisa no banner e tenta de novo sozinho.
-                    comandasSync.erro = true;
-                    comandasSyncAtualizarBanner();
-                    comandasSyncAgendarReconectar(5000);
-                } else {
-                    comandasSync.ouvindo = true;
-                    var primeira = !comandasSync.pronto;
-                    try { if (comandasSync.ref) comandasSync.ref.off('value'); } catch (e) {}
-                    comandasSync.ref = db.ref(comandasSyncNo());
-                    comandasSync.ref.on('value', function(snap) {
-                        try { comandasSyncProcessarRemoto(snap.val() || {}, primeira); }
-                        catch (e) { console.warn('[comandasSync] Falha ao aplicar comandas:', e); }
-                        primeira = false;
-                        comandasSync.pronto = true;
-                        comandasSync.erro = false;
-                        comandasSync.ultimoOkEm = Date.now();
-                        comandasSyncDescarregarFila(true);
-                        comandasSyncVigiar();
-                        comandasSyncAtualizarBanner();
-                    }, function(err) {
-                        console.warn('[comandasSync] Ouvinte cancelado:', err);
-                        comandasSync.ouvindo = false;
-                        comandasSync.pronto = false;
-                        comandasSync.erro = true;
-                        comandasSyncAtualizarBanner();
-                        try { showToast('⚠️ Comandas entre celulares indisponíveis agora (permissão/rede). Tentando reconectar sozinho…', 'error'); } catch (e) {}
-                        comandasSyncAgendarReconectar(10000);
-                    });
-                }
-            }
-            if (comandasSync.iniciou) { comandasSyncAtualizarBanner(); return; }
-            comandasSync.iniciou = true;
-            setInterval(comandasSyncVigiar, 1500);
-            setInterval(function() { comandasSyncDescarregarFila(false); }, 5000);
-            setInterval(comandasSyncReconciliar, 30000);
-            setInterval(comandasSyncVerificarVersao, 15 * 60 * 1000);
-            setTimeout(comandasSyncVerificarVersao, 12000);
-            try { window.addEventListener('online', function() { comandasSyncDescarregarFila(true); comandasSyncReconciliar(); }); } catch (e) {}
-            try { document.addEventListener('visibilitychange', function() {
-                if (!document.hidden) { comandasSyncReconciliar(); comandasSyncVerificarVersao(); }
-            }); } catch (e) {}
-            if (Object.keys(comandasSyncFilaLer()).length) comandasSyncAvisarPendente();
-            comandasSyncAtualizarBanner();
-        }
-        // Impressão automática reivindicada: só um celular imprime.
-        // Sem rede/sem banco, imprime local (não trava a cozinha).
-        function comandasSyncReivindicarImpressao(comanda) {
-            return new Promise(function(resolve) {
-                var db = null;
-                try { db = firebaseAppPDV(); } catch (e) { db = null; }
-                if (!db || !comanda) { resolve(true); return; }
-                var chave = comandasSyncChave(comanda);
-                var resolvido = false;
-                var fim = function(v) { if (!resolvido) { resolvido = true; resolve(v); } };
-                setTimeout(function() { fim(true); }, 2500);
-                try {
-                    db.ref(comandasSyncNo() + '/' + chave).transaction(function(atual) {
-                        var agora = Date.now();
-                        if (atual && atual.comanda && atual.comanda.printed) return; // já impresso
-                        if (atual && atual.impressaoClaim && atual.impressaoClaim.aparelho !== pdvSyncAparelho() &&
-                            (agora - (atual.impressaoClaim.em || 0)) < 120000) return; // outro imprimindo
+                    var m = t.match(/PDV-VERSAO:2026-12-24-video-sempre-leve< 120000) return; // outro imprimindo
                         var base = (atual && atual.comanda) ? atual : {
                             comanda: pdvSyncClone(comanda), em: comanda.atualizadoEm || agora, origem: pdvSyncAparelho()
                         };
@@ -18178,7 +18098,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         // celular (canvas 540x960 + MediaRecorder ~1,1 Mbps,
         // áudio junto) antes de subir. Sem suporte/falha: sobe
         // o original com aviso — nunca trava o fluxo.
-        var VIDEO_LEVE_MAX_BYTES_PDV = 3 * 1024 * 1024;
+        var VIDEO_LEVE_MAX_BYTES_PDV = 800 * 1024; // 24/12: acima de 800KB ja comprime (Natal 1,4MB deixou site lento)
         var VIDEO_LEVE_MAX_LADO_PDV = 720;
         function videoPrecisaComprimirPDV(meta) {
             if (!meta || !meta.size) return false;
@@ -18214,7 +18134,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         function videoComprimirPDV(arquivo, meta, progresso, cb, tentativa) {
             tentativa = tentativa || 1;
             var MAXW = tentativa > 1 ? 360 : 540, MAXH = tentativa > 1 ? 640 : 960;
-            var FPS = tentativa > 1 ? 20 : 24, BPS = tentativa > 1 ? 700000 : 1100000;
+            var FPS = tentativa > 1 ? 20 : 24, BPS = tentativa > 1 ? 500000 : 750000;
             var mime = videoMimeLevePDV();
             var canvasTeste = document.createElement('canvas');
             if (!mime || !canvasTeste.captureStream) { cb(null, 'este aparelho não suporta deixar o vídeo leve'); return; }
